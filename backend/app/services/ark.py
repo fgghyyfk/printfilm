@@ -2388,7 +2388,7 @@ class ArkGateway:
         raise RuntimeError("配音失败：语音服务暂不可用，请稍后重试")
 
     async def _tts_edge(self, text: str, dest: Path, voice_hint: str = "") -> None:
-        """微软 edge-tts 兜底。国内连 api.msedgeservices.com 常超过默认 10s，拉长握手并重试。"""
+        """微软 edge-tts 兜底（需 edge-tts>=7.3，旧版握手被拒）。国内连接常超过默认 10s，拉长握手并重试。"""
         import edge_tts
 
         voice = edge_tts_voice_for_speaker(voice_hint)
