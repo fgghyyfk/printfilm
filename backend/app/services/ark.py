@@ -993,9 +993,14 @@ class ArkGateway:
         else:
             ark_model = resolved
 
-        from app.services.openai_image import openai_image_active, openai_image_configured
+        from app.services.openai_image import openai_image_active, openai_image_configured, seedream_disabled
 
-        if image_provider == "openai":
+        if seedream_disabled(self.settings):
+            # 后台已把生图统一切到 GPT：调用方指定 Seedream 也改走 GPT
+            if image_provider == "ark":
+                logger.info("Seedream 已停用，改走 GPT 生图 shot=%s", shot_no)
+            use_openai = True
+        elif image_provider == "openai":
             if not openai_image_configured(self.settings):
                 raise RuntimeError("OpenAI 生图未开启，请在后台「系统设置 → 生图」填写 Key 并启用，或改选其它模型")
             use_openai = True

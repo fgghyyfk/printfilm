@@ -208,3 +208,65 @@ def test_pin_route_openai_image(monkeypatch):
     route = runtime.pin_route("image", "gpt-image-2")
     assert route["channel_id"] == "__openai_image__" and route["upstream_model"] == "gpt-image-2"
     assert "api_key" not in route
+
+
+# 全站统一 GPT（scope=all）：调用方指定 Seedream 也改走 GPT；用量行记真实模型；电商只剩 GPT 选项
+async def test_scope_all_disables_seedream(tmp_path, monkeypatch):
+    from app.services import ark as ark_mod
+    from app.services.ecom_set import engines
+
+    called = {}
+
+    async def fake_generate(prompt, refs, **kw):
+        called["openai"] = True
+        p = tmp_path / "y.png"
+        p.write_bytes(base64.b64decode(_png_b64()))
+        return {"local_path": p, "size": "1536x1536", "model": "gpt-image-2", "usage": {}, "provider": "promptoll"}
+
+    async def fake_seedream(self, *a, **kw):
+        called["seedream"] = True
+        return ark_mod.ImageResult(local_url="/static/s.png")
+
+    monkeypatch.setattr(oi, "generate", fake_generate)
+    monkeypatch.setattr(oi, "save_path_url", lambda p: "/static/generated/p0/y.png")
+    monkeypatch.setattr(ark_mod.ArkGateway, "_seedream_once", fake_seedream)
+    monkeypatch.setattr(ark_mod.ArkGateway, "mock", property(lambda self: False))
+    all_on = _settings(ark_mock=False, openai_image_scope="all")
+    assert oi.seedream_disabled(all_on) and not oi.seedream_disabled(_settings())
+    assert not oi.seedream_disabled(_settings(openai_image_scope="all", openai_image_enabled=False))
+    gw = ark_mod.ArkGateway(settings=all_on)
+    res = await gw.gen_image("x", "", None, image_provider="ark")
+    await gw.gen_image("y", "", None)
+    assert called == {"openai": True} and res.raw_usage["provider"] == "promptoll"
+
+    monkeypatch.setattr(oi, "get_settings", lambda: all_on)
+    assert [o["id"] for o in engines.engine_options()] == ["gpt-image-2"]
+    assert engines.normalize_engine("seedream") == "gpt-image-2" and engines.normalize_engine("") == "gpt-image-2"
+
+
+def test_scope_all_catalog_only_gpt(monkeypatch):
+    from app.services import media_catalog
+
+    all_on = _settings(openai_image_scope="all")
+    monkeypatch.setattr(media_catalog, "get_settings", lambda: all_on)
+    monkeypatch.setattr(oi, "get_settings", lambda: all_on)
+    monkeypatch.setattr(media_catalog, "build_media_catalog", lambda **kw: {
+        "image_models": [{"id": "seedream-5.0-pro", "label": "Seedream", "recommended": True}],
+        "video_models": [{"id": "seedance-2.0"}], "defaults": {"image_model": "seedream-5.0-pro", "video_model": "seedance-2.0"}})
+    payload = media_catalog.catalog_payload()
+    assert [r["id"] for r in payload["image_models"]] == ["gpt-image-2"]
+    assert payload["defaults"]["image_model"] == "gpt-image-2"
+    assert payload["video_models"] == [{"id": "seedance-2.0"}]
+
+
+async def test_usage_line_records_real_gpt_model(db_session):
+    from app.services.ark import ImageResult
+    from app.services.drama.billing_util import record_seedream_image_usage
+    from tests.conftest import make_user
+
+    user = await make_user(db_session)
+    line = await record_seedream_image_usage(
+        db_session, user_id=user.id, model="doubao-seedream-5-0-pro-260628", domain="studio",
+        image_result=ImageResult(local_url="/static/a.png", upstream_cost_fen=21,
+                                 raw_usage={"provider": "promptoll", "model": "gpt-image-2"}))
+    assert line.model == "gpt-image-2" and line.cost_fen == 21

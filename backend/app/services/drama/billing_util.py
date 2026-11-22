@@ -350,6 +350,11 @@ async def record_seedream_image_usage(
     upstream_cost = getattr(image_result, "upstream_cost_fen", None)
 
     raw: dict[str, Any] = dict(extra_raw or {})
+    provider = "ark"
+    if isinstance(raw_usage, dict) and raw_usage.get("provider") in {"openai", "promptoll"}:
+        # 实际走了 GPT 生图（含后台统一切换）：用量行记真实模型与渠道
+        provider = str(raw_usage["provider"])
+        model = str(raw_usage.get("model") or model)
     if delivered and image_result is not None and image_result.local_url:
         raw["delivery_id"] = image_result.local_url
     if raw_usage and isinstance(raw_usage, dict):
@@ -383,7 +388,7 @@ async def record_seedream_image_usage(
             drama_project_id=drama_project_id,
             shot_id=shot_id,
             domain=domain,
-            provider="ark",
+            provider=provider,
         )
 
     return await record_line(
@@ -397,7 +402,7 @@ async def record_seedream_image_usage(
         drama_project_id=drama_project_id,
         shot_id=shot_id,
         domain=domain,
-        provider="ark",
+        provider=provider,
     )
 
 

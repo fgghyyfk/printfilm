@@ -243,8 +243,13 @@ def catalog_payload(scope: str = "") -> dict[str, Any]:
         fallback_image=settings.model_image,
         fallback_video=settings.model_video,
     )
-    if scope == "tools":
+    from app.services.openai_image import seedream_disabled
+
+    if scope == "tools" or seedream_disabled(settings):
         _add_openai_image_option(payload, settings)
+    if seedream_disabled(settings):
+        # 生图统一走 GPT：图片模型只列 GPT，不再出现 Seedream 等主渠道模型
+        payload["image_models"] = payload["image_models"][:1]
     return payload
 
 

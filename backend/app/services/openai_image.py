@@ -72,6 +72,12 @@ def openai_image_active(purpose: str, settings: Settings | None = None) -> bool:
     return scope == "all" or (scope == "tools" and purpose == "tools")
 
 
+def seedream_disabled(settings: Settings | None = None) -> bool:
+    """全站生图统一走 GPT（作用范围 all 且已开通）：Seedream 不再出图、前台不再列出。"""
+    s = settings or get_settings()
+    return openai_image_configured(s) and (s.openai_image_scope or "tools").strip() == "all"
+
+
 def _ratio_from(ratio_hint: str | None, size: str | None) -> float:
     """从「3:4」类画幅或「1728x2304」类尺寸推出宽高比，默认 1:1。"""
     for raw, sep in ((ratio_hint, ":"), (size, "x")):
