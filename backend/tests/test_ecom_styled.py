@@ -23,7 +23,8 @@ def _png(path: Path, color=(200, 120, 140)) -> Path:
 # 注册表：各品类都有材质、张数构成与槽位，槽位 key 都已登记
 def test_categories_options():
     opts = {c["id"]: c for c in categories.options()}
-    assert set(opts) == {"scarf", "apparel", "jewelry", "bag", "goods", "tool"}
+    assert {"scarf", "apparel", "jewelry", "bag", "goods", "tool", "food", "tea", "liquor", "beauty", "digital",
+            "appliance", "baby", "pet", "home", "shoes"} == set(opts)
     assert opts["goods"]["uses_model"] is False and opts["goods"]["material_label"] == "包装形态"
     assert opts["tool"]["uses_model"] is False and opts["tool"]["material_label"] == "工具形态"
     assert opts["tool"]["composite"] is True and opts["bag"]["composite"] is False

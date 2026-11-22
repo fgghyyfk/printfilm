@@ -2,6 +2,7 @@ import { Check, Droplet, FileText, Hand, ImageIcon, Layers, Leaf, Shirt, UserRou
 import type { EcomStyledCategory } from '../../api/ecomSet'
 import { formatFen } from '../../lib/ecomSet'
 import { useGenerationText } from '../../lib/generationMedia'
+import { exampleUrl } from '../../lib/ecomExamples'
 
 type Props = {
   category: EcomStyledCategory
@@ -15,10 +16,6 @@ type Props = {
   engine?: string
   onEngine?: (id: string) => void
 }
-
-/** 有示例图的槽位（public/ecom-examples/{key}.jpg） */
-const EXAMPLES = new Set(['scarf_cover', 'scarf_hold', 'scarf_texture', 'scarf_knot', 'scarf_size', 'scarf_crop',
-  'scarf_closeup', 'scarf_long', 'scarf_back', 'scarf_street', 'scarf_flat'])
 
 /** 第③步：选画幅 + 勾选要生成的图（整套快捷选择，或只挑一两张） */
 export default function SlotStep({ category, frames, frame, slots, onFrame, onSlots, engines = [], engine, onEngine }: Props) {
@@ -58,7 +55,7 @@ export default function SlotStep({ category, frames, frame, slots, onFrame, onSl
         const on = slots.includes(s.key)
         const Icon = RefIcon[s.ref] ?? ImageIcon
         return <button key={s.key} type="button" className={`pf-es-slot${on ? ' active' : ''}`} aria-pressed={on} onClick={() => toggle(s.key)}>
-          {EXAMPLES.has(s.key) ? <img src={`/ecom-examples/${s.key}.jpg`} alt="" loading="lazy" /> : <span className="pf-es-slot-ph"><Icon size={28} /></span>}
+          {exampleUrl(category.id, s.key) ? <img src={exampleUrl(category.id, s.key)} alt="" loading="lazy" /> : <span className="pf-es-slot-ph"><Icon size={28} /></span>}
           <strong>{s.label}</strong>
           <span className={`pf-es-ref pf-es-ref-${s.ref}`}>{refLabel[s.ref] ?? ''}</span>
           {on ? <span className="pf-es-tick"><Check size={14} /></span> : null}

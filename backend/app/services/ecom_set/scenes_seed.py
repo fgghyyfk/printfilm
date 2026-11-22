@@ -1,4 +1,4 @@
-"""场景库首批系统场景（8 个行业，共 50 个）。启动时只插入缺失的 key，已有记录以管理后台为准。
+"""场景库系统场景（12 个行业）。启动时只插入缺失的 key，已有记录以管理后台为准。
 
 字段见 scenes.normalize_spec；bg_color 是摆位底图的底色，尽量接近场景主色。
 """
@@ -182,11 +182,80 @@ SYSTEM_SCENES: list[dict] = [
        backdrop="虚化的车库工坊，墙上挂着工具，暖色吊灯", palette="暖橙、深灰、木色", surface="深色金属工作台",
        props=["一盒钻头", "手套"], light="暖色吊灯顶光，背景有柔和光斑", mood="DIY、热爱、男人的空间", bg="5A4A3C", ratio=0.42),
 
+    # ---------- 小家电 ----------
+    _s("appliance_kitchen", "明亮厨房", ["appliance"], "白色石英台面 + 虚化厨房，干净明亮",
+       backdrop="虚化的现代白色厨房，浅木色橱柜", palette="暖白、浅木色、少量绿", surface="白色石英石台面",
+       props=["一小盆罗勒", "一只白瓷碗"], light="明亮的自然窗光从侧面照来", mood="干净、明亮、高效", bg="ECE8E1", ratio=0.5),
+    _s("appliance_bedroom", "卧室晨光", ["appliance"], "床头柜 + 亚麻床品，松弛居家",
+       backdrop="虚化的卧室，米白亚麻床品与白墙", palette="米白、燕麦、浅灰", surface="浅色木质床头柜",
+       props=["一本合上的书", "一只玻璃水杯"], light="清晨柔和窗光，带纱帘的柔光", mood="舒适、安静、松弛", bg="E6DED2", ratio=0.5),
+    _s("appliance_bathroom", "浴室台面", ["appliance", "daily"], "浅灰水磨石 + 镜面，清爽洁净",
+       backdrop="虚化的浴室墙面与圆镜", palette="浅灰、白、少量绿植", surface="浅灰水磨石台面",
+       props=["一条叠好的白毛巾", "一小盆绿植"], light="明亮柔和的顶光", mood="清爽、洁净、精致", bg="DCDAD6", ratio=0.5),
+    _s("appliance_studio", "极简棚拍", ["appliance", "digital"], "浅灰渐变 + 弧形台，突出机身线条",
+       backdrop="浅灰到白的柔和渐变背景", palette="浅灰、白", surface="浅灰色弧形无缝台",
+       props=[], light="棚拍柔光加轮廓光勾勒机身", mood="专业、简洁、科技", bg="D4D3D1", ratio=0.55),
+    _s("appliance_living", "客厅一角", ["appliance", "home"], "布艺沙发边几 + 绿植，温馨日常",
+       backdrop="虚化的客厅，米色布艺沙发与落地绿植", palette="米色、原木、墨绿", surface="原木边几",
+       props=["一只马克杯", "一叠杂志"], light="午后暖色窗光", mood="温馨、日常、舒适", bg="DED3C3", ratio=0.5),
+
+    # ---------- 母婴 ----------
+    _s("baby_nursery", "温馨婴儿房", ["baby"], "奶白墙 + 原木婴儿床，柔软温暖",
+       backdrop="虚化的婴儿房，奶白色墙面与原木婴儿床", palette="奶白、浅木、淡粉", surface="铺着柔软白色棉布的台面",
+       props=["一只毛绒小兔", "一条叠好的纱布巾"], light="柔和的散射窗光", mood="温暖、安心、柔软", bg="F1EBE3", ratio=0.5),
+    _s("baby_cloud", "云朵柔光", ["baby"], "淡蓝渐变 + 云朵软垫，梦幻柔和",
+       backdrop="淡蓝到奶白的柔和渐变背景", palette="淡蓝、奶白", surface="白色云朵形软垫",
+       props=["几颗小木珠"], light="柔和顶光，阴影很轻", mood="柔和、梦幻、纯净", bg="E3EAF0", ratio=0.5),
+    _s("baby_cotton", "棉花原生", ["baby", "daily"], "米白亚麻 + 棉花枝，天然温和",
+       backdrop="米白色素墙", palette="米白、浅棕", surface="米白亚麻布",
+       props=["一枝干棉花", "一小捧燕麦"], light="柔和自然侧光", mood="天然、温和、安心", bg="EFE8DD", ratio=0.5),
+    _s("baby_play", "游戏地垫", ["baby"], "彩色木质玩具 + 爬行垫，童趣明亮",
+       backdrop="虚化的儿童房一角，浅色墙面", palette="奶白、浅黄、浅绿", surface="浅色软质爬行垫",
+       props=["几块彩色木质积木"], light="明亮柔和的窗光", mood="童趣、明亮、活泼", bg="F2ECDD", ratio=0.5),
+    _s("baby_bath", "沐浴时光", ["baby"], "白瓷浴盆 + 泡泡，干净水润",
+       backdrop="虚化的白色浴室", palette="白、浅蓝", surface="白色台面，旁边有一只小浴盆",
+       props=["几个轻盈的泡泡", "一只小黄鸭"], light="明亮柔和的顶光", mood="干净、水润、温柔", bg="E5EBEE", ratio=0.5),
+
+    # ---------- 宠物 ----------
+    _s("pet_home_floor", "木地板客厅", ["pet"], "原木地板 + 虚化沙发，宠物的家",
+       backdrop="虚化的客厅，浅色布艺沙发", palette="原木、米白、浅灰", surface="浅色原木地板",
+       props=["一只宠物食盆", "一个毛线球"], light="午后暖色窗光斜照地板", mood="温馨、日常、有陪伴感", bg="D9C9B2", ratio=0.5),
+    _s("pet_sunny_window", "阳光窗台", ["pet"], "窗台 + 猫爬架，慵懒阳光",
+       backdrop="虚化的窗外绿意与白色窗框", palette="暖白、浅绿、原木", surface="宽窗台上的浅色软垫",
+       props=["一个猫抓板"], light="明亮的阳光从窗外照进来", mood="慵懒、温暖、治愈", bg="E8E0CF", ratio=0.5),
+    _s("pet_outdoor_grass", "户外草地", ["pet"], "草地 + 野餐毯，遛狗出游",
+       backdrop="虚化的公园草地与树荫", palette="草绿、米白、天蓝", surface="铺在草地上的格纹野餐毯",
+       props=["一根牵引绳", "一只网球"], light="明亮的户外自然光", mood="活力、自由、快乐", bg="C9D3B5", ratio=0.5),
+    _s("pet_fresh_food", "鲜食厨房", ["pet", "food"], "砧板 + 新鲜食材，天然鲜粮",
+       backdrop="虚化的白色厨房", palette="白、原木、橙", surface="原木砧板",
+       props=["一块新鲜鸡胸肉", "几块南瓜"], light="明亮的自然侧光", mood="新鲜、天然、安心", bg="E6DCCB", ratio=0.5),
+    _s("pet_pastel", "糖果撞色", ["pet"], "奶油色块背景，俏皮可爱",
+       backdrop="奶黄与浅粉的撞色背景", palette="奶黄、浅粉、薄荷绿", surface="浅粉色台面",
+       props=["一个骨头形狗咬胶"], light="明亮均匀的棚拍光", mood="俏皮、可爱、年轻", bg="F3E2C9", ratio=0.5),
+
+    # ---------- 家居日用 ----------
+    _s("home_linen_table", "亚麻餐桌", ["home"], "亚麻桌布 + 原木餐桌，日常仪式感",
+       backdrop="虚化的餐厅，白墙与吊灯", palette="燕麦、原木、米白", surface="铺着燕麦色亚麻桌布的原木餐桌",
+       props=["一小枝干花", "一只陶瓷小碟"], light="柔和的自然窗光", mood="温暖、日常、有仪式感", bg="DCD1C0", ratio=0.5),
+    _s("home_japandi", "原木侘寂", ["home", "tea"], "微水泥墙 + 原木台，安静克制",
+       backdrop="暖灰色微水泥墙面", palette="暖灰、原木、墨黑", surface="厚实的原木台面",
+       props=["一枝枯枝", "一块小石头"], light="侧面柔和的光，影子清晰", mood="安静、克制、高级", bg="CFC6BA", ratio=0.5),
+    _s("home_bathroom_spa", "浴室香氛", ["home", "daily"], "白色瓷砖 + 浴巾，放松洁净",
+       backdrop="虚化的白色瓷砖浴室", palette="白、浅灰、浅木", surface="浅木色浴室置物架",
+       props=["一条叠好的白浴巾", "一支尤加利"], light="柔和的散射光", mood="放松、洁净、疗愈", bg="E4E2DE", ratio=0.5),
+    _s("home_bedroom_soft", "柔软卧室", ["home"], "白色床品 + 床尾凳，柔软松弛",
+       backdrop="虚化的卧室，白色床品与窗帘", palette="白、米、浅灰", surface="铺着白色床品的床面",
+       props=["一本书"], light="清晨柔光透过纱帘", mood="柔软、松弛、安睡", bg="ECE7DF", ratio=0.5),
+    _s("home_shelf", "置物架陈列", ["home"], "开放式书架 + 绿植，生活收藏感",
+       backdrop="虚化的开放式木质置物架，摆着书和小绿植", palette="原木、墨绿、米白", surface="置物架层板",
+       props=["一盆小绿植"], light="暖色台灯光与自然光混合", mood="有品味、生活化、收藏感", bg="D3C4AE", ratio=0.5),
+
     # ---------- 通用 ----------
-    _s("common_studio_gray", "影棚灰", ["daily", "beauty", "food", "digital", "jewelry", "hardware"], "中性灰渐变，什么商品都不出错",
+    _s("common_studio_gray", "影棚灰", ["daily", "beauty", "food", "digital", "jewelry", "hardware", "tea", "liquor",
+                                         "appliance", "baby", "pet", "home"], "中性灰渐变，什么商品都不出错",
        backdrop="中性灰渐变背景", palette="中性灰", surface="浅灰色无缝台面",
        props=[], light="棚拍柔光，柔和接地阴影", mood="专业、中性、百搭", bg="C8C6C2", ratio=0.55),
-    _s("common_sunlit_window", "午后窗影", ["daily", "beauty", "food", "tea"], "素墙 + 斜射窗影，自然高级",
+    _s("common_sunlit_window", "午后窗影", ["daily", "beauty", "food", "tea", "baby", "home", "pet"], "素墙 + 斜射窗影，自然高级",
        backdrop="素色暖白墙面，有午后阳光透过窗户投下的斜向光影", palette="暖白、金色阳光", surface="浅色石台",
        props=["一枝绿植"], light="午后斜射阳光，光影分明", mood="温暖、自然、高级", bg="E9DFD0"),
 ]
@@ -205,15 +274,15 @@ SCENE_GROUPS: dict[str, str] = {
     "pop": "潮流撞色",
 }
 _GROUP_MEMBERS = {
-    "natural": "daily_wood_stone food_origin jewelry_stone tea_mountain",
+    "natural": "daily_wood_stone food_origin jewelry_stone tea_mountain baby_cotton home_japandi pet_outdoor_grass",
     "fresh": "daily_plant_morning daily_citrus beauty_ingredient common_sunlit_window",
     "floral": "daily_floral jewelry_floral",
-    "water": "daily_water beauty_serum_water jewelry_water liquor_ice",
-    "minimal": "hardware_concrete daily_minimal_white beauty_acrylic digital_white common_studio_gray jewelry_plaster digital_geometry",
+    "water": "baby_bath daily_water beauty_serum_water jewelry_water liquor_ice",
+    "minimal": "appliance_studio baby_cloud hardware_concrete daily_minimal_white beauty_acrylic digital_white common_studio_gray jewelry_plaster digital_geometry",
     "luxury": "hardware_dark_steel beauty_marble jewelry_velvet jewelry_black_gold liquor_luxury liquor_cellar digital_dark_tech",
     "oriental": "tea_zen tea_new_chinese tea_gift tea_leaf_flat liquor_banquet liquor_new_chinese",
-    "life": "hardware_workbench hardware_renovation hardware_garage beauty_vanity food_breakfast food_picnic food_office digital_desk digital_outdoor liquor_pairing tea_brew",
-    "pop": "beauty_color_block food_pop digital_neon",
+    "life": "appliance_kitchen appliance_bedroom appliance_bathroom appliance_living baby_nursery baby_play pet_home_floor pet_sunny_window pet_fresh_food home_linen_table home_bathroom_spa home_bedroom_soft home_shelf hardware_workbench hardware_renovation hardware_garage beauty_vanity food_breakfast food_picnic food_office digital_desk digital_outdoor liquor_pairing tea_brew",
+    "pop": "pet_pastel beauty_color_block food_pop digital_neon",
     "festival": "daily_holiday food_festival",
 }
 SCENE_GROUP_OF: dict[str, str] = {k: g for g, keys in _GROUP_MEMBERS.items() for k in keys.split()}

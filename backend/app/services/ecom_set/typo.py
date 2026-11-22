@@ -62,7 +62,7 @@ TYPE_STYLES: dict[str, TypeStyle] = {
 }
 DEFAULT_TYPE_STYLE = "bold"
 # 场景行业 → 默认字体风格（日化/标品用）
-INDUSTRY_TYPE = {"food": "sans", "digital": "sans", "hardware": "bold"}
+INDUSTRY_TYPE = {"food": "sans", "digital": "sans", "hardware": "bold", "appliance": "sans", "pet": "sans", "baby": "sans"}
 
 NO_LINE_START = set("。，、；：！？）》」』”’,.;:!?)")
 INK = (38, 34, 30)
@@ -79,7 +79,9 @@ def normalize_type_style(value: str | None, default: str = DEFAULT_TYPE_STYLE) -
 
 def default_type_style(category: str, scene: dict | None) -> str:
     """品类与场景决定的默认字体风格：日化/标品按场景行业（食品、3C 用黑体，其余衬线）；其它品类保持粗黑体。"""
-    if category not in {"goods", "tool"}:
+    from app.services.ecom_set.categories import is_composite
+
+    if not is_composite(category):
         return DEFAULT_TYPE_STYLE
     spec = (scene or {}).get("spec") or {}
     if spec.get("type_style") in TYPE_STYLES:

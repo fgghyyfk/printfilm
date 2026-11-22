@@ -16,6 +16,7 @@ CATEGORIES = {
     "light": "光影氛围",
     "festival": "节日道具",
     "workshop": "五金工坊",
+    "home_life": "居家生活",
 }
 
 _RAW = {
@@ -168,6 +169,22 @@ plank|一块原木板|木板,木工|hardware|m
 pegboard|洞洞板工具墙|收纳,工坊|hardware|l
 dust_light|光束中的细微粉尘|粉尘,动力|hardware|l
 """,
+    "home_life": """
+basil_pot|一小盆罗勒|厨房,香草|appliance,home,food|m
+coffee_beans|一小撮咖啡豆|咖啡,早餐|appliance,food|s
+glass_cup|一只玻璃水杯|水,杯|appliance,home|s
+white_towel|一条叠好的白毛巾|毛巾,浴室,洗|appliance,home,daily,baby|m
+plush_bunny|一只毛绒小兔|宝宝,婴儿,安抚|baby|m
+muslin_cloth|一条纱布巾|纱布,婴儿|baby|m
+wood_blocks|几块彩色木质积木|玩具,积木|baby|s
+rubber_duck|一只小黄鸭|洗澡,沐浴|baby|s
+pet_bowl|一只宠物食盆|猫粮,狗粮,喂食|pet|m
+yarn_ball|一个毛线球|猫,玩具|pet|s
+tennis_ball|一只网球|狗,玩具|pet|s
+dog_chew|一个骨头形咬胶|狗,零食,磨牙|pet|s
+ceramic_dish|一只陶瓷小碟|陶瓷,餐具|home,tea|s
+stack_books|一叠书|书,阅读|home,digital|m
+""",
     "festival": """
 xmas_tree|迷你圣诞树|圣诞|festival,daily,beauty|m
 xmas_ball|圣诞彩球|圣诞|festival|s
@@ -195,7 +212,7 @@ PROMPTS = {
     "pegboard": "背景是虚化的洞洞板，挂着几件手动工具",
 }
 
-INDUSTRY_ALL = ["daily", "beauty", "food", "tea", "liquor", "digital", "jewelry"]
+INDUSTRY_ALL = ["daily", "beauty", "food", "tea", "liquor", "digital", "jewelry", "appliance", "baby", "pet", "home"]
 
 
 def _expand(raw: dict[str, str], prompts: dict[str, str], offset: int) -> list[dict]:

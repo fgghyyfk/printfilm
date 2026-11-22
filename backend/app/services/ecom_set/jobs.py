@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.models_ecom import EcomSet, EcomSetItem
 from app.models_tasks import TaskRun
 from app.services import storage
+from app.services.ecom_set.categories_more import slot_for
 from app.services.ecom_set.layout import mock_base, render
 from app.services.ecom_set.presets import FREE_REFS, SLOTS, generation_size, output_size
 from app.services.ecom_set.prompts import NEGATIVE_PROMPT, build_scene_prompt
@@ -146,7 +147,7 @@ async def generate_base(db: AsyncSession, ecom: EcomSet, item: EcomSetItem) -> P
         from app.services.ecom_set.elements import prompt_line
 
         _, els = item_layout(scarf, item)
-        prompt = categories.build_prompt(category, slot_prompt=slot.prompt, scene=item.scene,
+        prompt = categories.build_prompt(category, slot_prompt=slot_for(category, item.slot).prompt, scene=item.scene,
                                          ref=slot.ref, size=scarf.get("size"), material=scarf.get("material"),
                                          has_fabric=bool(fabric), has_real=bool(real),
                                          scene_card=categories.scene_of(scarf, with_props=not scarf.get("elements")),
@@ -186,7 +187,9 @@ async def generate_base(db: AsyncSession, ecom: EcomSet, item: EcomSetItem) -> P
     if not url:
         raise RuntimeError("生图未返回图片")
     path = await storage.ensure_local_media(url, dest)
-    if scarf is not None and (scarf.get("category") or "scarf") not in {"goods", "tool"}:
+    from app.services.ecom_set.categories import is_composite
+
+    if scarf is not None and not is_composite(scarf.get("category") or "scarf"):
         path = await asyncio.to_thread(color_fix, path, product)
     return path
 
@@ -211,7 +214,7 @@ async def generate_goods_base(db: AsyncSession, ecom: EcomSet, item: EcomSetItem
     spec = normalize_spec(((info.get("scene") or {}).get("spec")) or {})
     shot, els = item_layout(info, item)
     category = info.get("category") if categories.is_composite(info.get("category")) else "goods"
-    prompt = categories.build_prompt(category, slot_prompt=slot.prompt, scene=item.scene, ref=slot.ref, size=None,
+    prompt = categories.build_prompt(category, slot_prompt=slot_for(category, item.slot).prompt, scene=item.scene, ref=slot.ref, size=None,
                                      material=info.get("material"), has_fabric=False,
                                      scene_card=categories.scene_of(info, with_props=not info.get("elements")),
                                      blank=item.blank, shot=f"{shot.prompt}（{shot.name}）" if shot else "",

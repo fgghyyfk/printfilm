@@ -458,7 +458,7 @@ async def build_zip(db: AsyncSession, user: User, set_id: int) -> tuple[bytes, s
             if local is None or not local.exists():
                 local = await storage.ensure_local_media(it.final_url or "", workdir / f"dl_{it.idx:02d}.jpg")
             locals_.append(Path(local))
-            zf.write(local, f"{it.idx + 1:02d}-{slot_label(it.slot)}.jpg")
+            zf.write(local, f"{it.idx + 1:02d}-{slot_label(it.slot, _category_of(ecom))}.jpg")
         if len(locals_) >= 2:
             zf.writestr("00-详情长图.jpg", await asyncio.to_thread(build_long_image, locals_))
     safe = "".join(ch for ch in ecom.name if ch.isalnum())[:20] or "ecomset"
@@ -503,6 +503,13 @@ async def list_sets(db: AsyncSession, user: User, *, page: int, page_size: int) 
 
 
 # 序列化一套图给前端
+def _category_of(ecom: EcomSet) -> str:
+    """套图品类（旧套图没记品类时为空）。"""
+    plan = ecom.plan or {}
+    info = plan.get("styled") if isinstance(plan.get("styled"), dict) else {}
+    return str((info or {}).get("category") or "")
+
+
 def to_out(ecom: EcomSet, *, image_fen: int) -> dict:
     plan = ecom.plan or {}
     styled = styled_out(ecom)
@@ -510,7 +517,7 @@ def to_out(ecom: EcomSet, *, image_fen: int) -> dict:
     for it in ecom.items:
         copy = it.copy_json or {}
         items.append({
-            "idx": it.idx, "slot": it.slot, "slot_label": slot_label(it.slot), "layout": it.layout,
+            "idx": it.idx, "slot": it.slot, "slot_label": slot_label(it.slot, _category_of(ecom)), "layout": it.layout,
             "ratio": it.ratio, "scene": it.scene or "", "title": copy.get("title") or "",
             "subtitle": copy.get("subtitle") or "", "bullets": list(copy.get("bullets") or []),
             "en": copy.get("en") or "",

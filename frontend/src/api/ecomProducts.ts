@@ -6,7 +6,7 @@ import { apiErrorMessage } from './http'
 const BASE = '/api/tools/ecom-products'
 
 /** 走「抠图原样合成」的品类：上传实拍后自动抠透明底 */
-export const COMPOSITE_CATEGORIES = new Set(['goods', 'tool'])
+export const COMPOSITE_CATEGORIES = new Set(['goods', 'tool', 'food', 'tea', 'liquor', 'beauty', 'digital', 'appliance', 'baby', 'pet', 'home'])
 
 /** 商品资料 */
 export type EcomProduct = {

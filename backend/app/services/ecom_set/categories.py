@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
 
 from app.services.ecom_set import scarf as scarf_mod
 
@@ -20,19 +19,7 @@ FRAMES: dict[str, tuple[str, tuple[int, int]]] = {
 DEFAULT_FRAME = "taobao_34"
 
 
-@dataclass(frozen=True)
-class Category:
-    """一个品类的生成规则。"""
-
-    id: str
-    name: str
-    noun: str                                   # 封面里的品类词，如「真丝方巾」「连衣裙」
-    materials: dict[str, tuple[str, str, str]]  # id → (名称, 质感描述, 模特造型)
-    compositions: dict[int, tuple[str, ...]]    # 张数 → 槽位
-    sizes: dict[str, str] = field(default_factory=dict)  # id → 名称（丝巾另有系法）
-    default_material: str = ""
-    default_count: int = 6
-    product_word: str = "商品"
+from app.services.ecom_set.category_types import Category  # noqa: E402（数据类单独成文件，避免与扩展品类循环导入）
 
 
 GENERIC_MODEL_PREFIX = (
@@ -139,9 +126,11 @@ TOOL = Category(
     default_material="pistol",
     default_count=8,
 )
-GENERIC: dict[str, Category] = {c.id: c for c in (APPAREL, JEWELRY, BAG, GOODS, TOOL)}
+from app.services.ecom_set.categories_more import EXTRA, EXTRA_COMPOSITE  # noqa: E402
+
+GENERIC: dict[str, Category] = {c.id: c for c in (APPAREL, JEWELRY, BAG, GOODS, TOOL)} | EXTRA
 # 走「抠图原样合成」的品类：不用模特，商品抠图贴回场景
-COMPOSITE_IDS = frozenset({"goods", "tool"})
+COMPOSITE_IDS = frozenset({"goods", "tool"}) | EXTRA_COMPOSITE
 STYLED_IDS = ("scarf", *GENERIC)
 
 
@@ -220,8 +209,10 @@ def slot_keys(category: str) -> list[str]:
 
     prefix = f"{category}_"
     longest = max((composition(category, n) for n in counts(category)), key=len)
-    rest = [k for k in SLOTS if k.startswith(prefix) and k not in longest]
-    return [*longest, *rest]
+    # 其它张数组合里出现、最长一组没有的槽位也要可选（如扩展品类 12 张不含的「使用场景」）
+    others = [k for n in counts(category) for k in composition(category, n) if k not in longest]
+    rest = [k for k in SLOTS if k.startswith(prefix) and k not in longest and k not in others]
+    return [*longest, *dict.fromkeys(others), *rest]
 
 
 # 标品合成：参考图是已经按比例摆好的商品
@@ -316,7 +307,7 @@ def plan_notes(category: str, *, size: str | None, material: str | None, notes: 
         return scarf_mod.plan_notes(size, notes, material)
     cat = GENERIC[category]
     _, texture, _ = cat.materials[normalize_material(category, material)]
-    kind = {"goods": "包装", "tool": "形态"}.get(category, "材质")
+    kind = "形态" if category == "tool" else ("包装" if category in COMPOSITE_IDS else "材质")
     head = f"品类：{cat.name}；{kind}：{material_label(category, material)}（{texture}）"
     if size:
         head += f"；规格：{size}"
@@ -353,6 +344,7 @@ def goods_cover_copy(name: str, size: str | None) -> dict:
 
 def options() -> list[dict]:
     """前端选项：每个品类的材质、尺寸、张数与槽位。"""
+    from app.services.ecom_set.categories_more import slot_for
     from app.services.ecom_set.presets import FREE_REFS, SLOTS
 
     out = []
@@ -372,10 +364,10 @@ def options() -> list[dict]:
             "default_material": default_material, "default_size": default_size,
             "counts": counts(cid), "default_count": default_count,
             "compositions": {str(n): list(composition(cid, n)) for n in counts(cid)},
-            "slots": [{"key": k, "label": SLOTS[k].label, "ref": SLOTS[k].ref, "free": SLOTS[k].ref in FREE_REFS}
+            "slots": [{"key": k, "label": slot_for(cid, k).label, "ref": SLOTS[k].ref, "free": SLOTS[k].ref in FREE_REFS}
                       for k in slot_keys(cid)],
             "uses_model": any(SLOTS[k].ref == "model" for k in slot_keys(cid)),
-            "material_label": {"goods": "包装形态", "tool": "工具形态"}.get(cid, "材质"),
+            "material_label": "工具形态" if cid == "tool" else ("包装形态" if cid in COMPOSITE_IDS else "材质"),
             "composite": cid in COMPOSITE_IDS,
         })
     return out

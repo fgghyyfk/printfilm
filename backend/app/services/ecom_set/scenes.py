@@ -25,9 +25,23 @@ INDUSTRIES: dict[str, str] = {
     "digital": "3C数码",
     "jewelry": "珠宝首饰",
     "hardware": "五金工具",
+    "appliance": "小家电",
+    "baby": "母婴用品",
+    "pet": "宠物用品",
+    "home": "家居日用",
 }
 # 品类默认打开的行业
 CATEGORY_INDUSTRY: dict[str, str] = {"goods": "daily", "jewelry": "jewelry", "tool": "hardware"}
+
+
+def _extend_category_industry() -> None:
+    """扩展品类的默认行业（见 categories_more.EXTRA_INDUSTRY）。"""
+    from app.services.ecom_set.categories_more import EXTRA_INDUSTRY
+
+    CATEGORY_INDUSTRY.update(EXTRA_INDUSTRY)
+
+
+_extend_category_industry()
 
 SPEC_KEYS = ("backdrop", "palette", "surface", "props", "light", "mood")
 DEFAULT_BG = "D8C3A8"

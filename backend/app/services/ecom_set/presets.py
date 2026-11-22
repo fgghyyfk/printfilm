@@ -211,6 +211,17 @@ GENERIC_SLOTS: dict[str, Slot] = {s.key: s for s in (
     _p("bag_detail", "五金与做工", "包的五金、拉链、走线或皮面纹理的微距特写，浅景深"),
     _m("bag_street", "街拍场景", "街拍半身，模特背着这只包走在城市街道上，午后柔和阳光，背景虚化；脸部清晰、面部光线柔和均匀"),
     _f("bag_flat", "商品原图"),
+    _m("shoes_cover", "封面·上脚", "模特全身或下半身，穿着这双鞋站立或迈步，鞋子清晰醒目；人物偏右，画面左上留出竖排文字的干净空间",
+       "vertical_title", "none", True),
+    _m("shoes_wear", "上脚效果", "小腿以下的上脚特写，模特穿着这双鞋自然站立或侧身迈步，展示鞋型与上脚比例；鞋在画面下半部，上方留出干净背景放文字",
+       "title_sub", "top", True),
+    _p("shoes_hero", "商品主图", "这双鞋一前一后摆放在浅色台面上，三分之四侧角度，柔和影棚光，干净背景", "title_corner", "top"),
+    _p("shoes_side", "侧面线条", "单只鞋的正侧面，展示鞋头、鞋跟与整体线条，浅色背景，柔和光"),
+    _p("shoes_sole", "鞋底与脚感", "鞋底纹路或内里鞋垫的特写，展示防滑纹理与缓震结构，柔和光，浅色背景"),
+    _p("shoes_detail", "细节做工", "鞋面材质、走线、鞋扣或鞋带孔的微距特写，浅景深"),
+    _m("shoes_street", "街拍场景", "街拍全身，模特穿着这双鞋走在城市街道上，午后柔和阳光，背景虚化；人物偏下，头顶上方留出干净背景放文字",
+       "title_sub", "top"),
+    _f("shoes_flat", "商品原图"),
 )}
 SLOTS.update(GENERIC_SLOTS)
 
@@ -293,7 +304,9 @@ SCARF_COMPOSITION: dict[int, tuple[str, ...]] = {
          "scarf_back", "scarf_street", "scarf_flat"),
 }
 CATEGORIES = {"general": "通用商品", "scarf": "丝巾详情页", "apparel": "服饰上身", "jewelry": "首饰佩戴", "bag": "包袋上身",
-              "goods": "日化/标品场景图", "tool": "电动工具/五金"}
+              "goods": "日化/标品场景图", "tool": "电动工具/五金", "food": "食品零食", "tea": "茶叶",
+              "liquor": "酒水饮料", "beauty": "美妆彩妆", "digital": "3C数码", "appliance": "小家电", "baby": "母婴用品",
+              "pet": "宠物用品", "home": "家居日用", "shoes": "鞋靴"}
 
 
 # 规整品类，未知回落通用
@@ -308,14 +321,15 @@ def slots_for(category: str, count: int | str | None, picked: list[str] | None =
     if category == "general":
         return slots_for_count(normalize_count(count))
     from app.services.ecom_set import categories
+    from app.services.ecom_set.categories_more import slot_for
 
     if picked:
         allowed = set(categories.slot_keys(category))
         keys = list(dict.fromkeys(k for k in picked if k in allowed))
         if not keys:
             raise ValueError("请至少选择一张要生成的图")
-        return [SLOTS[k] for k in keys]
-    return [SLOTS[k] for k in categories.composition(category, count)]
+        return [slot_for(category, k) for k in keys]
+    return [slot_for(category, k) for k in categories.composition(category, count)]
 
 
 # 各张数对应的槽位顺序
@@ -376,7 +390,7 @@ def generation_size(ratio: str, clarity: str = "2k") -> str:
 
 # 按平台与槽位取输出尺寸；品类槽位按画幅，4K 保留生图分辨率，广告槽位使用固定画幅。
 def output_size(platform: str, slot_key: str, clarity: str = "2k") -> tuple[int, int]:
-    if slot_key.split("_", 1)[0] in {"scarf", "apparel", "jewelry", "bag", "goods", "tool"}:
+    if slot_key.split("_", 1)[0] in {"scarf", "apparel", "jewelry", "bag", "goods", "tool", "shoes"}:
         from app.services.ecom_set.categories import frame_size
 
         return frame_size(platform)
@@ -398,7 +412,10 @@ def gen_ratio(platform: str, slot_key: str) -> str:
     return "16:9" if w > h else ("1:1" if w == h else "3:4")
 
 
-# 槽位中文名
-def slot_label(slot_key: str) -> str:
-    slot = SLOTS.get(slot_key)
-    return slot.label if slot else slot_key
+# 槽位中文名（传品类时按扩展品类改写，如食品的「口感切面」）
+def slot_label(slot_key: str, category: str | None = None) -> str:
+    if slot_key not in SLOTS:
+        return slot_key
+    from app.services.ecom_set.categories_more import slot_for
+
+    return slot_for(category, slot_key).label
