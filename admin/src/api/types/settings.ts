@@ -70,6 +70,10 @@ export type AdminModelSettings = {
   /** 漫剧/视频改走 Promptoll 的 Seedance（复用 Promptoll Key，主渠道仍负责文本与生图） */
   promptoll_video_enabled: boolean;
   promptoll_video_default: string;
+  /** 文本/视觉模型改走 Promptoll（主渠道文本不可用时的旁路，复用 Promptoll Key） */
+  promptoll_text_enabled: boolean;
+  promptoll_text_model: string;
+  promptoll_vision_model: string;
   volc_tts_resource_id: string;
   volc_tts_speech_rate: number;
   volc_tts_instruction: string;

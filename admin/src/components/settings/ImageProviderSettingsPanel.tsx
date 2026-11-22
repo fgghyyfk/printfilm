@@ -25,6 +25,16 @@ const VIDEO_MODEL_OPTIONS = [
   { value: "seedance-2.0-fast", label: "Seedance 2.0 Fast（更快更省）" },
   { value: "seedance-2.5", label: "Seedance 2.5（最长 30 秒，最贵）" },
 ];
+const TEXT_MODEL_OPTIONS = [
+  { value: "deepseek-v4-flash", label: "DeepSeek V4 Flash（推荐）" },
+  { value: "deepseek-v4-pro", label: "DeepSeek V4 Pro（更强更贵）" },
+  { value: "qwen3.6-plus", label: "Qwen 3.6 Plus" },
+];
+const VISION_MODEL_OPTIONS = [
+  { value: "qwen3-vl-plus", label: "Qwen3 VL Plus（推荐）" },
+  { value: "gemini-3.5-flash", label: "Gemini 3.5 Flash" },
+  { value: "gpt-4.1-mini", label: "GPT-4.1 mini" },
+];
 const SCOPE_OPTIONS = [
   { value: "tools", label: "仅工具中心（图片生成页，推荐）" },
   { value: "all", label: "全站（含短视频分镜、漫剧资产等生图）" },
@@ -54,7 +64,10 @@ export function ImageProviderSettingsPanel() {
       clear_promptoll_api_key: clearPtKey,
       promptoll_video_enabled: form.promptoll_video_enabled,
       promptoll_video_default: form.promptoll_video_default,
-    }, "生图与视频配置已保存");
+      promptoll_text_enabled: form.promptoll_text_enabled,
+      promptoll_text_model: form.promptoll_text_model,
+      promptoll_vision_model: form.promptoll_vision_model,
+    }, "生图、视频与文本配置已保存");
     if (!saved) return;
     setKeyInput("");
     setClearKey(false);
@@ -71,6 +84,7 @@ export function ImageProviderSettingsPanel() {
   const hasKey = provider === "promptoll" ? hasPtKey : hasOpenaiKey;
   const active = form.openai_image_enabled && hasKey;
   const videoActive = form.promptoll_video_enabled && hasPtKey;
+  const textActive = form.promptoll_text_enabled && hasPtKey;
   const scopeLabel = SCOPE_OPTIONS.find((o) => o.value === form.openai_image_scope)?.label ?? form.openai_image_scope;
 
   return <SettingsTabShell onSave={() => void handleSave()} saving={saving}>
@@ -81,6 +95,7 @@ export function ImageProviderSettingsPanel() {
         { id: "key", label: `${providerName} Key`, ready: hasKey, readyText: "已配置", pendingText: "未配置" },
         { id: "scope", label: "作用范围", ready: active, readyText: scopeLabel, pendingText: "未启用" },
         { id: "video", label: "视频", ready: videoActive, readyText: "Promptoll · Seedance", pendingText: "沿用主渠道" },
+        { id: "text", label: "文本", ready: textActive, readyText: `Promptoll · ${form.promptoll_text_model}`, pendingText: "沿用主渠道" },
       ]}
     />
 
@@ -125,6 +140,21 @@ export function ImageProviderSettingsPanel() {
         </LabeledControl>
       </div>
       <p className="mt-4 text-xs text-[#909399]">用户侧按「支付计费 → 图片与视频价格」里 Seedance 的秒价计费；Seedance 不接受真人人脸参考图（需走上游素材库），真人照片会被拒绝。</p>
+    </SettingsPanel>
+
+    <SettingsPanel title="文本改走 Promptoll" description="开启后写脚本、电商套图规划、商品资料整理等文本与看图调用都改走 Promptoll，不再用「模型」页的生效配置。主渠道欠费或故障时用它顶上，恢复后关掉即可。">
+      <div className="settings-toggle-row">
+        <div><strong>启用 Promptoll 文本</strong><span>{hasPtKey ? "复用上方的 Promptoll Key；关闭则恢复主渠道文本。" : "先把生图渠道切到 Promptoll 并填写 Key。"}</span></div>
+        <Switch aria-label="启用 Promptoll 文本" checked={form.promptoll_text_enabled} onCheckedChange={(value) => patchField("promptoll_text_enabled", value)} />
+      </div>
+      <div className="settings-field-grid mt-5">
+        <LabeledControl label="文本模型" hint="Promptoll 上的模型 ID，默认 deepseek-v4-flash（与原主渠道同系列）。">
+          <SettingsSelect value={form.promptoll_text_model || "deepseek-v4-flash"} options={TEXT_MODEL_OPTIONS} onChange={(v) => patchField("promptoll_text_model", v)} />
+        </LabeledControl>
+        <LabeledControl label="看图模型" hint="电商套图规划、风格参考等需要看商品图的调用。">
+          <SettingsSelect value={form.promptoll_vision_model || "qwen3-vl-plus"} options={VISION_MODEL_OPTIONS} onChange={(v) => patchField("promptoll_vision_model", v)} />
+        </LabeledControl>
+      </div>
     </SettingsPanel>
   </SettingsTabShell>;
 }

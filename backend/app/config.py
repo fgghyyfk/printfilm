@@ -127,6 +127,10 @@ class Settings(BaseSettings):
     # 漫剧/视频改走 Promptoll 的 Seedance（方舟协议透传，复用上面的 Promptoll Key），主渠道继续负责文本与生图
     promptoll_video_enabled: bool = False
     promptoll_video_default: str = "seedance-2.0"
+    # 文本/视觉模型改走 Promptoll（复用上面的 Promptoll Key）：主渠道文本不可用（如方舟欠费）时的旁路
+    promptoll_text_enabled: bool = False
+    promptoll_text_model: str = "deepseek-v4-flash"
+    promptoll_vision_model: str = "qwen3-vl-plus"
     # 非 2.0 音色用的资源（2.0 音色自动用 seed-tts-2.0）
     volc_tts_resource_id: str = "seed-tts-1.0"
     # 语速 -50~100（0 正常，10 约 1.1 倍）

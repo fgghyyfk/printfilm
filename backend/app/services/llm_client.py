@@ -45,6 +45,20 @@ def resolve_llm_base_url() -> str:
     return "https://api.openai.com/v1"
 
 
+PROMPTOLL_TEXT_BASE = "https://api.promptoll.com/v1"
+
+
+def promptoll_text_route() -> tuple[str, str, str, str] | None:
+    """文本改走 Promptoll 时返回 (base, api_key, 文本模型, 视觉模型)；未开启或没 Key 返回 None。"""
+    s = get_settings()
+    key = (s.promptoll_api_key or "").strip()
+    if not s.promptoll_text_enabled or not key:
+        return None
+    text = (s.promptoll_text_model or "").strip() or "deepseek-v4-flash"
+    vision = (s.promptoll_vision_model or "").strip() or "qwen3-vl-plus"
+    return PROMPTOLL_TEXT_BASE, key, text, vision
+
+
 # kimi / deepseek-v4 默认 thinking 会占满 token、content 常为空；结构化产出统一关闭
 def _llm_extra_body(model: str) -> dict[str, Any]:
     mid = (model or "").strip().lower()
@@ -78,14 +92,18 @@ async def chat_completions(
     response_format: dict[str, Any] | None = None,
 ) -> str:
     settings = get_settings()
-    # Apply managed model switches before falling back to environment credentials.
-    try:
-        resolve_upstream_model("text", None)
-    except ValueError as exc:
-        raise LlmUnavailableError(str(exc)) from exc
-    logical_id = resolve_logical_model_id("text", None)
-    route = resolve_logical_model("text", logical_id)
-    if route:
+    promptoll = promptoll_text_route()
+    route = None
+    if promptoll is None:
+        # Apply managed model switches before falling back to environment credentials.
+        try:
+            resolve_upstream_model("text", None)
+        except ValueError as exc:
+            raise LlmUnavailableError(str(exc)) from exc
+        route = resolve_logical_model("text", resolve_logical_model_id("text", None))
+    if promptoll:
+        base, api_key, model, _ = promptoll
+    elif route:
         api_key = route.api_key
         model = (route.upstream_model or "").strip()
         base = route.base_url.rstrip("/") or resolve_llm_base_url()
@@ -159,6 +177,9 @@ async def _post_chat(*, base: str, api_key: str, payload: dict[str, Any], timeou
 
 # 解析文本渠道的 (base, api_key)，视觉模型复用同一渠道
 def _resolve_text_channel() -> tuple[str, str]:
+    promptoll = promptoll_text_route()
+    if promptoll:
+        return promptoll[0], promptoll[1]
     route = resolve_logical_model("text", resolve_logical_model_id("text", None))
     if route:
         return (route.base_url.rstrip("/") or resolve_llm_base_url()), route.api_key
@@ -178,7 +199,8 @@ async def chat_completions_vision(
     response_format: dict[str, Any] | None = None,
 ) -> str:
     settings = get_settings()
-    vision_model = (model or settings.model_vision or "").strip()
+    promptoll = promptoll_text_route()
+    vision_model = (model or (promptoll[3] if promptoll else settings.model_vision) or "").strip()
     if not vision_model:
         raise LlmUnavailableError("未配置视觉模型（MODEL_VISION）")
     base, api_key = _resolve_text_channel()

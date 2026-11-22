@@ -89,6 +89,9 @@ class AdminModelSettingsOut(BaseModel):
     has_promptoll_api_key: bool = False
     promptoll_video_enabled: bool = False
     promptoll_video_default: str = "seedance-2.0"
+    promptoll_text_enabled: bool = False
+    promptoll_text_model: str = "deepseek-v4-flash"
+    promptoll_vision_model: str = "qwen3-vl-plus"
 
     # Aliyun OSS
     oss_enabled: bool = Field(default=False, description="是否启用阿里云 OSS 媒体上传")
@@ -255,6 +258,9 @@ class AdminModelSettingsPatch(BaseModel):
     clear_promptoll_api_key: bool = False
     promptoll_video_enabled: bool | None = None
     promptoll_video_default: str | None = Field(default=None, pattern=r"^seedance-2\.(0|0-fast|5)$")
+    promptoll_text_enabled: bool | None = None
+    promptoll_text_model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:/-]{1,64}$")
+    promptoll_vision_model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:/-]{1,64}$")
 
     oss_enabled: bool | None = Field(default=None, description="是否启用阿里云 OSS 媒体上传；省略或 null 时不修改")
     oss_endpoint: str | None = Field(default=None, description="阿里云 OSS 服务域名；省略或 null 时不修改")
@@ -410,6 +416,9 @@ def model_config_field_names() -> tuple[str, ...]:
         "promptoll_api_key",
         "promptoll_video_enabled",
         "promptoll_video_default",
+        "promptoll_text_enabled",
+        "promptoll_text_model",
+        "promptoll_vision_model",
         "oss_enabled",
         "oss_endpoint",
         "oss_region",
