@@ -1,0 +1,14 @@
+services:
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  api:
+    ports: !override
+      - "127.0.0.1:8000:8000"
+  web:
+    ports: !override
+      - "127.0.0.1:8080:80"
+  admin-web:
+    ports: !override
+      - "127.0.0.1:8081:80"
