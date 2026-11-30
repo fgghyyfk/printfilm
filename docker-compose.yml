@@ -1,7 +1,6 @@
-# PRINTFILM 全栈（GitHub / 自托管）：拉取公开 ACR 镜像，无需本地构建
-# gcc 命名空间公开，docker pull 不用登录
+# PRINTFILM 全栈（本地源码构建 api / web / admin-web）
 # 启动：cp deploy/.env.docker.example deploy/.env.docker
-#       docker compose --env-file deploy/.env.docker up -d
+#       docker compose --env-file deploy/.env.docker up -d --build
 name: printfilm
 
 services:
@@ -37,7 +36,10 @@ services:
       - "16379:6379"
 
   api:
-    image: gcc-registry.cn-hangzhou.cr.aliyuncs.com/gcc/printfilm-api:latest
+    image: printfilm-api:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
     restart: unless-stopped
     env_file:
       - deploy/.env.docker
@@ -68,7 +70,10 @@ services:
       - "8000:8000"
 
   web:
-    image: gcc-registry.cn-hangzhou.cr.aliyuncs.com/gcc/printfilm-web:latest
+    image: printfilm-web:latest
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       api:
@@ -77,7 +82,10 @@ services:
       - "8080:80"
 
   admin-web:
-    image: gcc-registry.cn-hangzhou.cr.aliyuncs.com/gcc/printfilm-admin-web:latest
+    image: printfilm-admin-web:latest
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       api:

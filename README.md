@@ -2,14 +2,13 @@
 
 **Languages:** [中文](README.md) | [English](README_EN.md)
 
-[![GitHub stars](https://img.shields.io/github/stars/yi1108/printfilm?style=social)](https://github.com/yi1108/printfilm)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > **把故事做成能播的片子** — AI 漫剧与 AI 短视频，从文案到成片。
 
 分步短视频创作：创作设置 → 文案与分镜 → 参考图生图 → 图生视频 → 合成预览。新建默认 AI 视频、3D 动画画风、9:16 竖屏、约 60 秒，也可选择静图成片，各阶段检查与编辑后再继续制作。
 
-**源码**：[github.com/yi1108/printfilm](https://github.com/yi1108/printfilm) · **版本** 0.2.0
+**版本** 0.2.0
 
 ## 界面预览
 
@@ -103,14 +102,14 @@ Windows 可将 `python` 替换为 `.venv\Scripts\python.exe`；使用 `backend/.
 | AI | TokenFree New API（文字 / 图 / 视频） |
 | 部署 | Docker 全栈镜像，或本机三进程 + 中间件容器 |
 
-## 快速开始（Docker 一键启动）
+## 快速开始（Docker 本地源码构建启动）
 
-本机只需安装 [Docker Desktop](https://www.docker.com/products/docker-desktop/)（或 Docker Engine + Compose）。镜像在阿里云 ACR `gcc` 公开命名空间，**拉取无需登录**。
+本机只需安装 [Docker Desktop](https://www.docker.com/products/docker-desktop/)（或 Docker Engine + Compose），直接从当前仓库源码构建镜像启动。
 
 ### 1. 克隆并准备环境变量
 
 ```bash
-git clone https://github.com/yi1108/printfilm.git
+git clone <your-repo-url>
 cd printfilm
 
 cp deploy/.env.docker.example deploy/.env.docker
@@ -126,10 +125,10 @@ cp deploy/.env.docker.example deploy/.env.docker
 
 无 Key 想先看界面：把 `ARK_MOCK=true`。
 
-### 2. 一键启动
+### 2. 构建并启动
 
 ```bash
-docker compose --env-file deploy/.env.docker up -d
+docker compose --env-file deploy/.env.docker up -d --build
 ```
 
 等约半分钟（API 健康检查通过后，web / admin 才会起来）。
@@ -158,19 +157,10 @@ docker compose --env-file deploy/.env.docker down        # 停止（保留数据
 
 仓库无内置演示账号；生产请立刻改掉密钥。
 
-### 4. 更新到最新镜像
+### 4. 更新代码后重建
 
 ```bash
-docker compose --env-file deploy/.env.docker pull
-docker compose --env-file deploy/.env.docker up -d
-```
-
-### 5. 从源码构建（可选）
-
-改过前后端代码，或拉不到 ACR 时：
-
-```bash
-docker compose --env-file deploy/.env.docker -f docker-compose.full.yml up -d --build
+docker compose --env-file deploy/.env.docker up -d --build
 ```
 
 ## 配置 TokenFree API Key
@@ -245,18 +235,9 @@ frontend/                 用户端
 admin/                    运营后台
 deploy/                   环境变量示例、中间件 compose
 docs/                     规范与专题文档
-docker-compose.yml        拉公开镜像一键启动
-docker-compose.full.yml   从源码构建
+docker-compose.yml        本地源码构建全栈启动
+docker-compose.full.yml   本地源码构建全栈配置
 ```
-
-## 社区
-
-- GitHub：https://github.com/yi1108/printfilm
-- 微信加 **`gitpp88`**（备注「入群」）：部署答疑 / 短剧交流 / 模板分享
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/chart?repos=yi1108/printfilm&type=date&legend=top-left)](https://www.star-history.com/#yi1108/printfilm&Date)
 
 ## 更多文档
 

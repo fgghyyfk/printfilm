@@ -2,14 +2,13 @@
 
 **Languages:** [中文](README.md) | [English](README_EN.md)
 
-[![GitHub stars](https://img.shields.io/github/stars/yi1108/printfilm?style=social)](https://github.com/yi1108/printfilm)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > **Turn stories into videos you can ship** — AI short drama and AI short video, from script to final cut.
 
 Step-by-step short-video creation: settings → copy and storyboard → reference-guided images → image-to-video → final preview. New projects default to AI video, 3D animation, 9:16 portrait and approximately 60 seconds; still-image production is also available. Review and edit each stage before continuing.
 
-**Source:** [github.com/yi1108/printfilm](https://github.com/yi1108/printfilm) · **Version** 0.2.0
+**Version** 0.2.0
 
 ## Screenshots
 
@@ -103,14 +102,14 @@ On Windows, use `.venv\Scripts\python.exe` in place of `python`. The command use
 | AI | TokenFree New API (text / image / video) |
 | Deploy | Full-stack Docker images, or local three processes + middleware containers |
 
-## Quick start (Docker)
+## Quick start (Docker local source build)
 
-You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine + Compose). Images live in Aliyun ACR `gcc` public namespace — **no login required to pull**.
+You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine + Compose) to build and run directly from local source.
 
 ### 1. Clone and prepare env
 
 ```bash
-git clone https://github.com/yi1108/printfilm.git
+git clone <your-repo-url>
 cd printfilm
 
 cp deploy/.env.docker.example deploy/.env.docker
@@ -126,10 +125,10 @@ Edit `deploy/.env.docker` and change at least these three:
 
 No key yet, just want the UI? Set `ARK_MOCK=true`.
 
-### 2. Start
+### 2. Build and start
 
 ```bash
-docker compose --env-file deploy/.env.docker up -d
+docker compose --env-file deploy/.env.docker up -d --build
 ```
 
 Wait about half a minute (web / admin start after the API health check passes).
@@ -158,19 +157,10 @@ docker compose --env-file deploy/.env.docker down        # stop (keep volumes)
 
 No built-in demo accounts; change secrets immediately for production.
 
-### 4. Update to latest images
+### 4. Rebuild after code changes
 
 ```bash
-docker compose --env-file deploy/.env.docker pull
-docker compose --env-file deploy/.env.docker up -d
-```
-
-### 5. Build from source (optional)
-
-When you changed frontend/backend code, or cannot pull from ACR:
-
-```bash
-docker compose --env-file deploy/.env.docker -f docker-compose.full.yml up -d --build
+docker compose --env-file deploy/.env.docker up -d --build
 ```
 
 ## Configure TokenFree API Key
@@ -242,18 +232,9 @@ frontend/                 User app
 admin/                    Ops console
 deploy/                   Env examples, middleware compose
 docs/                     Standards and topic docs
-docker-compose.yml        One-command public images
-docker-compose.full.yml   Build from source
+docker-compose.yml        Build and run from local source
+docker-compose.full.yml   Full local source build compose
 ```
-
-## Community
-
-- GitHub: https://github.com/yi1108/printfilm
-- WeChat: add **`gitpp88`** (note “join group”): deploy help / drama chat / template sharing
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/chart?repos=yi1108/printfilm&type=date&legend=top-left)](https://www.star-history.com/#yi1108/printfilm&Date)
 
 ## More docs
 
