@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, KeyRound, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Info, KeyRound, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { api, type AdminLogicalModel, type AdminRoutingChannel, type AdminRoutingSettings } from "@/api/client";
+import { api, type AdminLogicalModel, type AdminModelSettings, type AdminRoutingChannel, type AdminRoutingSettings } from "@/api/client";
 import { LabeledControl, SettingsLoading, SettingsPanel, SettingsTabShell } from "@/components/settings/SettingsPanel";
 import { CAPABILITY_LABELS, CAPABILITY_ORDER, defaultPresetDefaults, PRESET_MODELS } from "@/lib/tokenfreeRecommendedModels";
 
@@ -37,16 +37,18 @@ function keepOnSave(channel: AdminRoutingChannel): boolean {
 }
 
 // 多组渠道和 Key 独立保存；仅单选配置生效，不自动轮换。
-export function RoutingSettingsPanel() {
+export function RoutingSettingsPanel({ onOpenExtended }: { onOpenExtended?: () => void } = {}) {
   /*
    * channels 多组渠道配置（含未保存的修改）
    * models 当前生效配置下的模型及启停状态
    * limits / limitDrafts 参考素材上限（已校验值 / 输入框原文）
+   * extSummary 扩展渠道接管提示（避免在主渠道页改完却被扩展渠道覆盖而不知情）
    */
   const [channels, setChannels] = useState<AdminRoutingChannel[]>([]);
   const [models, setModels] = useState<AdminLogicalModel[]>([]);
   const [limits, setLimits] = useState<Record<string, Limits>>({});
   const [limitDrafts, setLimitDrafts] = useState<Record<string, Partial<Record<keyof Limits, string>>>>({});
+  const [extSummary, setExtSummary] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   // 已保存（线上实际生效）的配置 ID，与本地单选的 enabled 区分
@@ -74,8 +76,23 @@ export function RoutingSettingsPanel() {
 
   const load = useCallback(async () => {
     try {
-      const data = await api<AdminRoutingSettings>("/api/admin/settings/routing");
+      const [data, modelCfg] = await Promise.all([
+        api<AdminRoutingSettings>("/api/admin/settings/routing"),
+        api<AdminModelSettings>("/api/admin/settings/models").catch(() => null),
+      ]);
       applyLoaded(data);
+      if (modelCfg) {
+        const items: string[] = [];
+        const hasPt = modelCfg.has_promptoll_api_key;
+        const hasOpenai = modelCfg.has_openai_image_api_key;
+        if (modelCfg.promptoll_text_enabled && hasPt) items.push(`文本/看图 → Promptoll（${modelCfg.promptoll_text_model}）`);
+        if (modelCfg.openai_image_enabled && ((modelCfg.openai_image_provider === "promptoll" && hasPt) || (modelCfg.openai_image_provider === "openai" && hasOpenai))) {
+          const pName = modelCfg.openai_image_provider === "promptoll" ? "Promptoll" : "OpenAI";
+          items.push(`生图 → ${pName}（${modelCfg.openai_image_model}，${modelCfg.openai_image_scope === "all" ? "全站" : "仅工具"}）`);
+        }
+        if (modelCfg.promptoll_video_enabled && hasPt) items.push(`视频 → Promptoll（${modelCfg.promptoll_video_default || "seedance-2.0"}）`);
+        setExtSummary(items);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "加载配置失败");
     } finally {
@@ -176,6 +193,20 @@ export function RoutingSettingsPanel() {
     + channels.filter((c) => !keepOnSave(c)).length;
   return (
     <SettingsTabShell onSave={() => void save()} saving={saving} saveLabel="保存">
+      {extSummary.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#cfdcc6] bg-[#f0f5e9] px-4 py-3 text-xs text-[#2d4a35]">
+          <div className="flex flex-wrap items-center gap-2">
+            <Info className="h-4 w-4 shrink-0 text-[var(--admin-forest)]" />
+            <strong>扩展渠道正在接管：</strong>
+            <span>{extSummary.join("；")}</span>
+          </div>
+          {onOpenExtended ? (
+            <button type="button" className="admin-btn admin-btn-secondary text-xs" onClick={onOpenExtended}>
+              前往「扩展渠道」管理 <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <SettingsPanel title="模型渠道与 API Key" description="可保存多组 Key，但同一时间只有一组生效。点卡片查看/编辑，点「设为生效」并保存后切换。不会自动轮换或跨渠道回退；有未结束任务时暂不能修改。">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {channels.map((item) => {

@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { Loader2, Save } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { ComplianceSettingsPanel } from "@/components/settings/ComplianceSettingsPanel";
 import { AvatarSettingsPanel } from "@/components/settings/AvatarSettingsPanel";
 import { OssSettingsPanel } from "@/components/settings/OssSettingsPanel";
@@ -18,8 +18,8 @@ import { cn } from "@/lib/utils";
 type SettingsTab = "routing" | "image" | "avatar" | "runtime" | "oss" | "payment" | "site" | "appearance" | "compliance";
 
 const TABS: { id: SettingsTab; label: string }[] = [
-  { id: "routing", label: "模型" },
-  { id: "image", label: "生图" },
+  { id: "routing", label: "主渠道与模型" },
+  { id: "image", label: "扩展渠道" },
   { id: "avatar", label: "数字人" },
   { id: "runtime", label: "运行参数" },
   { id: "oss", label: "存储 OSS" },
@@ -29,7 +29,9 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: "compliance", label: "内容合规" },
 ];
 
-// 页头：标题 + 统一保存按钮
+const VALID_TABS = new Set<string>(TABS.map((t) => t.id));
+
+/** 页头：标题 + 统一保存按钮 */
 function SettingsPageHeader() {
   const { action } = useSettingsSaveSlot();
   return (
@@ -37,7 +39,7 @@ function SettingsPageHeader() {
       <div className="min-w-0">
         <h1 className="settings-page-title">系统设置</h1>
         <p className="settings-head-desc">
-          管理生成模型、任务运行、存储连接、支付计费与站点工具。
+          管理主渠道与扩展模型网关、数字人、运行参数、存储连接、支付计费与站点外观。
         </p>
       </div>
       {action ? (
@@ -55,9 +57,15 @@ function SettingsPageHeader() {
   );
 }
 
-// 系统设置内容区
+/** 系统设置内容区：当前 Tab 同步到 URL ?tab=，刷新页面保留所在分区 */
 function SettingsPageInner() {
-  const [tab, setTab] = useState<SettingsTab>("routing");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get("tab") ?? "routing";
+  const tab: SettingsTab = VALID_TABS.has(rawTab) ? (rawTab as SettingsTab) : "routing";
+
+  function selectTab(next: SettingsTab) {
+    setSearchParams(next === "routing" ? {} : { tab: next }, { replace: true });
+  }
 
   return (
     <div className="settings-page admin-page">
@@ -71,7 +79,7 @@ function SettingsPageInner() {
             role="tab"
             aria-selected={tab === id}
             className={cn("settings-tab", tab === id && "is-active")}
-            onClick={() => setTab(id)}
+            onClick={() => selectTab(id)}
           >
             {label}
           </button>
@@ -79,8 +87,8 @@ function SettingsPageInner() {
       </div>
 
       <div className="settings-main">
-        {tab === "routing" ? <RoutingSettingsPanel /> : null}
-        {tab === "image" ? <ImageProviderSettingsPanel /> : null}
+        {tab === "routing" ? <RoutingSettingsPanel onOpenExtended={() => selectTab("image")} /> : null}
+        {tab === "image" ? <ImageProviderSettingsPanel onOpenMain={() => selectTab("routing")} /> : null}
         {tab === "avatar" ? <AvatarSettingsPanel /> : null}
         {tab === "runtime" ? <RuntimeSettingsPanel /> : null}
         {tab === "oss" ? <OssSettingsPanel /> : null}
