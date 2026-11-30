@@ -18,9 +18,19 @@ type Limits = { images: number; videos: number; audios: number };
 const MEDIA_FIELDS = ["images", "videos", "audios"] as const;
 const MEDIA_LABELS = { images: "图片 / 张", videos: "视频 / 段", audios: "音频 / 段" } as const;
 
-const IMAGE_MODEL_OPTIONS = [
-  { value: "gpt-image-2", label: "gpt-image-2（推荐）" },
-  { value: "gpt-image-1", label: "gpt-image-1" },
+const PROMPTOLL_IMAGE_MODEL_OPTIONS = [
+  { value: "gpt-image-2.6-sunburst", label: "gpt-image-2.6-sunburst（最新旗舰）" },
+  { value: "gpt-image-2.6-flare", label: "gpt-image-2.6-flare（最新快速）" },
+  { value: "gpt-image-2", label: "gpt-image-2（稳定推荐）" },
+];
+const OPENAI_IMAGE_MODEL_OPTIONS = [
+  { value: "gpt-image-2.6-sunburst", label: "gpt-image-2.6-sunburst（最新旗舰）" },
+  { value: "gpt-image-2.6-flare", label: "gpt-image-2.6-flare（最新快速）" },
+  { value: "gpt-image-2.5-sunburst", label: "gpt-image-2.5-sunburst" },
+  { value: "gpt-image-2.5-flare", label: "gpt-image-2.5-flare" },
+  { value: "gpt-image-2", label: "gpt-image-2（稳定）" },
+  { value: "gpt-image-1.5", label: "gpt-image-1.5" },
+  { value: "gpt-image-1-mini", label: "gpt-image-1-mini（轻量）" },
 ];
 const QUALITY_OPTIONS = [
   { value: "high", label: "高（细节更好，成本较高）" },
@@ -38,7 +48,8 @@ const VIDEO_MODEL_OPTIONS = [
   { value: "seedance-2.5", label: "Seedance 2.5（最长 30 秒，最贵）" },
 ];
 const TEXT_MODEL_OPTIONS = [
-  { value: "deepseek-v4-flash", label: "DeepSeek V4 Flash（推荐）" },
+  { value: "deepseek-v4.1-flash", label: "DeepSeek V4.1 Flash（最新）" },
+  { value: "deepseek-v4-flash", label: "DeepSeek V4 Flash（稳定推荐）" },
   { value: "deepseek-v4-pro", label: "DeepSeek V4 Pro（更强更贵）" },
   { value: "qwen3.6-plus", label: "Qwen 3.6 Plus" },
 ];
@@ -417,7 +428,7 @@ export function UnifiedModelSettingsPanel() {
             {ptImgOn ? (
               <div className="settings-field-grid settings-field-grid--3 mt-4 border-t border-[var(--admin-border)] pt-4">
                 <LabeledControl label="模型">
-                  <SettingsSelect value={form.openai_image_model} options={IMAGE_MODEL_OPTIONS} onChange={(v) => patchModel("openai_image_model", v)} />
+                  <SettingsSelect value={form.openai_image_model} options={PROMPTOLL_IMAGE_MODEL_OPTIONS} onChange={(v) => patchModel("openai_image_model", v)} />
                 </LabeledControl>
                 <LabeledControl label="画质" hint="高画质约 $0.17/张，中画质约 $0.04/张。">
                   <SettingsSelect value={form.openai_image_quality} options={QUALITY_OPTIONS} onChange={(v) => patchModel("openai_image_quality", v)} />
@@ -655,7 +666,7 @@ export function UnifiedModelSettingsPanel() {
                 {openaiImgOn ? (
                   <div className="settings-field-grid settings-field-grid--3">
                     <LabeledControl label="模型">
-                      <SettingsSelect value={form.openai_image_model} options={IMAGE_MODEL_OPTIONS} onChange={(v) => patchModel("openai_image_model", v)} />
+                      <SettingsSelect value={form.openai_image_model} options={OPENAI_IMAGE_MODEL_OPTIONS} onChange={(v) => patchModel("openai_image_model", v)} />
                     </LabeledControl>
                     <LabeledControl label="画质">
                       <SettingsSelect value={form.openai_image_quality} options={QUALITY_OPTIONS} onChange={(v) => patchModel("openai_image_quality", v)} />
