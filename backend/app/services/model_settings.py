@@ -436,9 +436,14 @@ async def _compose_runtime_state(db: AsyncSession) -> tuple[list[SystemModelChan
     flat = profile_overlay(_effective_flat(_decrypt_flat_config(config)), channels, default_models)
     # 开启「Promptoll 视频」时追加只含视频的运行时渠道与 Seedance 模型（不落库）
     from app.services.promptoll_video import augment_routing
+    from app.services.gemini_media import augment_routing as augment_gemini_routing
 
+    disabled = set(config.get("disabled_models") or [])
     channels, logical_models, default_models, flat = augment_routing(
-        channels, logical_models, default_models, flat, set(config.get("disabled_models") or []),
+        channels, logical_models, default_models, flat, disabled,
+    )
+    channels, logical_models, default_models, flat = augment_gemini_routing(
+        channels, logical_models, default_models, flat, disabled,
     )
     return channels, logical_models, default_models, flat, app_row
 
@@ -522,10 +527,11 @@ async def get_admin_routing_settings(db: AsyncSession) -> AdminRoutingSettingsOu
 
     channels, logical_models, defaults, _, app_row = await _compose_runtime_state(db)
     admin_channels = await _load_channels(db, runtime=False)
-    # Promptoll 视频渠道只存在于运行时路由，校验时一并计入，避免误报「引用了不存在的渠道」
+    # Promptoll / Gemini 独立渠道只存在于运行时路由，校验时一并计入，避免误报「引用了不存在的渠道」
     from app.services.promptoll_video import PROMPTOLL_VIDEO_CHANNEL_ID
+    from app.services.gemini_media import GEMINI_CHANNEL_ID
 
-    runtime_only = [c for c in channels if c.id == PROMPTOLL_VIDEO_CHANNEL_ID]
+    runtime_only = [c for c in channels if c.id in {PROMPTOLL_VIDEO_CHANNEL_ID, GEMINI_CHANNEL_ID}]
     errors = model_routing_validation_errors(logical_models, [*(admin_channels or channels), *runtime_only], defaults)
     return AdminRoutingSettingsOut(
         system_channels=admin_channels,

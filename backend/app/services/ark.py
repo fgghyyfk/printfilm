@@ -674,6 +674,11 @@ class ArkGateway:
         from app.services.storage import is_retryable_download_error
 
         source = (url or "").strip()
+        from app.services.gemini_media import download_video as download_gemini_video, is_gemini_file_url
+
+        if is_gemini_file_url(source):
+            await download_gemini_video(source, dest, settings=self.settings)
+            return
         last_exc: BaseException | None = None
         for attempt in range(4):
             headers: dict[str, str] | None = None
@@ -993,7 +998,17 @@ class ArkGateway:
         else:
             ark_model = resolved
 
+        from app.services.gemini_media import gemini_image_configured, is_gemini_image_model
         from app.services.openai_image import openai_image_active, openai_image_configured, seedream_disabled
+
+        # Google Gemini 独立生图渠道：显式选用 Gemini 模型时直连 Gemini Interactions API，不被 GPT 全站开关劫持
+        if not self.settings.ark_mock and (image_provider == "gemini" or is_gemini_image_model(ark_model)):
+            if not gemini_image_configured(self.settings):
+                raise RuntimeError("Google Gemini 生图未开启，请在后台「系统设置 → 生图渠道」填写 Gemini API Key 并启用")
+            return await self._gemini_image(
+                prompt, negative, ref_urls, style_ref_urls,
+                project_id=project_id, shot_no=shot_no, model=ark_model, size=size, ratio_hint=ratio_hint,
+            )
 
         if seedream_disabled(self.settings):
             # 后台已把生图统一切到 GPT：调用方指定 Seedream 也改走 GPT
@@ -1121,6 +1136,40 @@ class ArkGateway:
             cost_fen = math.ceil(float(usage["cost_usd"]) * float(self.settings.billing_usd_cny) * 100)
         return ImageResult(
             upstream_cost_fen=cost_fen,
+            local_url=openai_image.save_path_url(out["local_path"]),
+            remote_url=None,
+            total_tokens=int(usage.get("total_tokens") or 0),
+            prompt_tokens=int(usage.get("input_tokens") or 0),
+            completion_tokens=int(usage.get("output_tokens") or 0),
+            raw_usage=usage,
+        )
+
+    async def _gemini_image(
+        self,
+        prompt: str,
+        negative: str,
+        ref_urls: list[str] | None,
+        style_ref_urls: list[str] | None,
+        *,
+        project_id: int | None,
+        shot_no: int | None,
+        model: str | None,
+        size: str | None,
+        ratio_hint: str | None,
+    ) -> ImageResult:
+        """独立渠道：Google Gemini（Nano Banana 2.1 等）生图，落盘后返回本地地址。"""
+        from app.services import gemini_media, openai_image
+
+        full = (prompt or "").strip()
+        if negative:
+            full = f"{full}。避免：{negative}"
+        refs = list(dict.fromkeys([*(ref_urls or []), *(style_ref_urls or [])]))
+        out = await gemini_media.generate_image(
+            full, refs, project_id=project_id, shot_no=shot_no,
+            model=model, size=size, ratio_hint=ratio_hint, settings=self.settings,
+        )
+        usage = dict(out.get("usage") or {})
+        return ImageResult(
             local_url=openai_image.save_path_url(out["local_path"]),
             remote_url=None,
             total_tokens=int(usage.get("total_tokens") or 0),
@@ -1491,6 +1540,22 @@ class ArkGateway:
             digest = hashlib.md5(f"{image_url}:{prompt}".encode()).hexdigest()[:10]
             return f"mock-task-{digest}"
 
+        from app.services.gemini_media import is_gemini_video_model, submit_video as submit_gemini_video
+
+        if is_gemini_video_model(strategy.model_id) or is_gemini_video_model(model):
+            first = image_url if (image_role == "first_frame" or not extra_image_urls) else None
+            refs = list(extra_image_urls or []) if first else [image_url, *(extra_image_urls or [])]
+            return await submit_gemini_video(
+                prompt,
+                model=strategy.model_id,
+                first_frame=first,
+                ref_urls=refs,
+                duration=duration,
+                resolution=resolution,
+                aspect_ratio=ratio,
+                settings=self.settings,
+            )
+
         # Seedance 拒绝对角外宽高比（实测 2.5006→报 2.50）；提交前垫黑边钳到安全区间
         from app.services.seedance_image_aspect import ensure_seedance_compatible_image_url
 
@@ -1715,6 +1780,38 @@ class ArkGateway:
             ]
             return f"mock-task-{digest}"
 
+        from app.services.gemini_media import is_gemini_video_model, submit_video as submit_gemini_video
+
+        if is_gemini_video_model(strategy.model_id) or is_gemini_video_model(str(body.get("model") or "")):
+            content_items = body.get("content") or []
+            prompt_parts = [str(x.get("text") or "").strip() for x in content_items if isinstance(x, dict) and x.get("type") == "text"]
+            first_f = last_f = None
+            ref_imgs: list[str] = []
+            for item in content_items:
+                if not isinstance(item, dict) or item.get("type") != "image_url":
+                    continue
+                u = str((item.get("image_url") or {}).get("url") or "").strip()
+                if not u:
+                    continue
+                role = str(item.get("role") or "")
+                if role == "first_frame" and not first_f:
+                    first_f = u
+                elif role == "last_frame" and not last_f:
+                    last_f = u
+                else:
+                    ref_imgs.append(u)
+            return await submit_gemini_video(
+                " ".join(p for p in prompt_parts if p),
+                model=strategy.model_id,
+                first_frame=first_f,
+                last_frame=last_f,
+                ref_urls=ref_imgs,
+                duration=int(body.get("duration") or 8),
+                resolution=str(body.get("resolution") or "720p"),
+                aspect_ratio=str(body.get("ratio") or "16:9"),
+                settings=self.settings,
+            )
+
         payload = dict(body)
         content = payload.get("content")
         if isinstance(content, list):
@@ -1878,6 +1975,16 @@ class ArkGateway:
             # 已到总时限：结果未知，写待核对标记并保留原任务
             await raise_video_billing_pending("poll_timeout", provider_task_id=task_id)
         deadline = time.monotonic() + timeout_sec
+        from app.services.gemini_media import is_gemini_task_id, poll_video as poll_gemini_video
+
+        if is_gemini_task_id(task_id):
+            while time.monotonic() < deadline:
+                result = await poll_gemini_video(task_id, settings=self.settings)
+                if result.status in {"succeeded", "failed"}:
+                    return result
+                await asyncio.sleep(self.settings.ark_video_poll_interval)
+            await raise_video_billing_pending("poll_timeout", provider_task_id=task_id)
+
         async with httpx.AsyncClient(timeout=_upstream_timeout(VIDEO_POLL_READ_SEC, connect=15.0)) as client:
             while time.monotonic() < deadline:
                 try:
@@ -1940,6 +2047,10 @@ class ArkGateway:
                 url=f"/static/mock/video_{task_id[-8:]}.mp4",
                 last_frame_url=f"/static/mock/last_{task_id[-8:]}.jpg",
             )
+        from app.services.gemini_media import is_gemini_task_id, poll_video as poll_gemini_video
+
+        if is_gemini_task_id(task_id):
+            return await poll_gemini_video(task_id, settings=self.settings)
         try:
             async with httpx.AsyncClient(timeout=_upstream_timeout(VIDEO_FETCH_READ_SEC, connect=15.0)) as client:
                 resp = await observed_request(client, "GET",

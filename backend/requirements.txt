@@ -21,4 +21,6 @@ reportlab==4.4.4
 Pillow==11.3.0
 # 生成图自动校色（color_match）
 numpy==2.2.6
+# Google Gemini API 独立渠道（Nano Banana 2.1 生图 + Gemini Omni 1.2 Flash 生视频）
+google-genai>=3.5.0
 # Optional: pip install "volcengine-python-sdk[ark]" if you prefer official SDK

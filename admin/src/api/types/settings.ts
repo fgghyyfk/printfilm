@@ -74,6 +74,13 @@ export type AdminModelSettings = {
   promptoll_text_enabled: boolean;
   promptoll_text_model: string;
   promptoll_vision_model: string;
+  /** Google Gemini API 独立渠道（Nano Banana 2.1 生图 / Gemini Omni 1.2 Flash 生视频） */
+  gemini_api_key: string;
+  has_gemini_api_key: boolean;
+  gemini_image_enabled: boolean;
+  gemini_image_model: string;
+  gemini_video_enabled: boolean;
+  gemini_video_model: string;
   volc_tts_resource_id: string;
   volc_tts_speech_rate: number;
   volc_tts_instruction: string;

@@ -259,6 +259,24 @@ class GptImage25Strategy(ImageModelStrategy):
     resolutions = ("1K", "2K", "4K")
 
 
+class GeminiNanoBanana21Strategy(ImageModelStrategy):
+    model_id = "gemini-nano-banana-2.1"
+    resolutions = ("1K", "2K", "4K")
+    max_reference_images = 14
+
+
+class Gemini3ProImageStrategy(ImageModelStrategy):
+    model_id = "gemini-3-pro-image"
+    resolutions = ("1K", "2K", "4K")
+    max_reference_images = 14
+
+
+class Gemini31FlashLiteImageStrategy(ImageModelStrategy):
+    model_id = "gemini-3.1-flash-lite-image"
+    resolutions = ("1K", "2K", "4K")
+    max_reference_images = 14
+
+
 class VideoModelStrategy(MediaModelStrategy):
     capability = "video"
     resolutions = ("480p", "720p")
@@ -289,9 +307,23 @@ class MiniMaxH3Strategy(VideoModelStrategy):
     max_reference_videos = 0
 
 
+class GeminiOmni12FlashStrategy(VideoModelStrategy):
+    model_id = "gemini-omni-1.2-flash"
+    resolutions = ("360p", "720p", "1080p", "4k")
+    ratios = ("16:9", "9:16")
+    duration_min = 3
+    duration_max = 15
+    max_reference_images = 6
+    max_reference_audios = 0
+    max_reference_videos = 3
+    supports_generate_audio = True
+
+
 _STRATEGIES = tuple(cls() for cls in (Seedream50ProStrategy, Seedream50Strategy, Seedream50FlashStrategy,
-                                    GptImage2Strategy, GptImage25Strategy, Seedance25Strategy,
-                                    Seedance20Strategy, Seedance20FastStrategy, MiniMaxH3Strategy))
+                                    GptImage2Strategy, GptImage25Strategy,
+                                    GeminiNanoBanana21Strategy, Gemini3ProImageStrategy, Gemini31FlashLiteImageStrategy,
+                                    Seedance25Strategy, Seedance20Strategy, Seedance20FastStrategy,
+                                    MiniMaxH3Strategy, GeminiOmni12FlashStrategy))
 
 
 def strategies() -> tuple[MediaModelStrategy, ...]:

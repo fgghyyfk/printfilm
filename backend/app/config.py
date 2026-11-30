@@ -131,6 +131,12 @@ class Settings(BaseSettings):
     promptoll_text_enabled: bool = False
     promptoll_text_model: str = "deepseek-v4-flash"
     promptoll_vision_model: str = "qwen3-vl-plus"
+    # Google Gemini API 独立渠道（生图 Nano Banana 2.1 / 生视频 Gemini Omni 1.2 Flash）
+    gemini_api_key: str = ""
+    gemini_image_enabled: bool = False
+    gemini_image_model: str = "gemini-nano-banana-2.1"
+    gemini_video_enabled: bool = False
+    gemini_video_model: str = "gemini-omni-1.2-flash"
     # 非 2.0 音色用的资源（2.0 音色自动用 seed-tts-2.0）
     volc_tts_resource_id: str = "seed-tts-1.0"
     # 语速 -50~100（0 正常，10 约 1.1 倍）

@@ -39,15 +39,25 @@ const SCOPE_OPTIONS = [
   { value: "tools", label: "仅工具中心（图片生成页，推荐）" },
   { value: "all", label: "全站（含短视频分镜、漫剧资产等生图）" },
 ];
+const GEMINI_IMAGE_OPTIONS = [
+  { value: "gemini-nano-banana-2.1", label: "Nano Banana 2.1（推荐，支持最多 14 张参考图）" },
+  { value: "gemini-3-pro-image", label: "Nano Banana Pro（更高品质精细生图）" },
+  { value: "gemini-3.1-flash-lite-image", label: "Nano Banana 2 Lite（极速轻量）" },
+];
+const GEMINI_VIDEO_OPTIONS = [
+  { value: "gemini-omni-1.2-flash", label: "Gemini Omni 1.2 Flash（3–15 秒，360p/720p/1080p/4K）" },
+];
 
-/** 生图改走 gpt-image：渠道（Promptoll / OpenAI 官方，各自 Key）、开关、模型、质量与作用范围；另可让视频改走 Promptoll 的 Seedance */
+/** 生图改走 gpt-image：渠道（Promptoll / OpenAI 官方，各自 Key）、开关、模型、质量与作用范围；另可让视频改走 Promptoll 的 Seedance 或开启 Google Gemini 独立渠道 */
 export function ImageProviderSettingsPanel() {
   const { form, loading, saving, patchField, save } = useAdminModelSettings();
-  /* 两个渠道各自的 Key 输入与清除状态 */
+  /* 三个渠道各自的 Key 输入与清除状态 */
   const [keyInput, setKeyInput] = useState("");
   const [clearKey, setClearKey] = useState(false);
   const [ptKeyInput, setPtKeyInput] = useState("");
   const [clearPtKey, setClearPtKey] = useState(false);
+  const [geminiKeyInput, setGeminiKeyInput] = useState("");
+  const [clearGeminiKey, setClearGeminiKey] = useState(false);
 
   // 只提交本面板字段；Key 留空表示不修改
   async function handleSave() {
@@ -67,12 +77,20 @@ export function ImageProviderSettingsPanel() {
       promptoll_text_enabled: form.promptoll_text_enabled,
       promptoll_text_model: form.promptoll_text_model,
       promptoll_vision_model: form.promptoll_vision_model,
+      gemini_api_key: clearGeminiKey ? undefined : geminiKeyInput.trim() || undefined,
+      clear_gemini_api_key: clearGeminiKey,
+      gemini_image_enabled: form.gemini_image_enabled,
+      gemini_image_model: form.gemini_image_model,
+      gemini_video_enabled: form.gemini_video_enabled,
+      gemini_video_model: form.gemini_video_model,
     }, "生图、视频与文本配置已保存");
     if (!saved) return;
     setKeyInput("");
     setClearKey(false);
     setPtKeyInput("");
     setClearPtKey(false);
+    setGeminiKeyInput("");
+    setClearGeminiKey(false);
   }
 
   if (loading || !form) return <SettingsLoading />;
@@ -81,10 +99,13 @@ export function ImageProviderSettingsPanel() {
   const providerName = PROVIDER_NAME[provider] ?? provider;
   const hasOpenaiKey = !clearKey && (form.has_openai_image_api_key || Boolean(keyInput.trim()));
   const hasPtKey = !clearPtKey && (form.has_promptoll_api_key || Boolean(ptKeyInput.trim()));
+  const hasGeminiKey = !clearGeminiKey && (form.has_gemini_api_key || Boolean(geminiKeyInput.trim()));
   const hasKey = provider === "promptoll" ? hasPtKey : hasOpenaiKey;
   const active = form.openai_image_enabled && hasKey;
   const videoActive = form.promptoll_video_enabled && hasPtKey;
   const textActive = form.promptoll_text_enabled && hasPtKey;
+  const geminiImgActive = form.gemini_image_enabled && hasGeminiKey;
+  const geminiVidActive = form.gemini_video_enabled && hasGeminiKey;
   const scopeLabel = SCOPE_OPTIONS.find((o) => o.value === form.openai_image_scope)?.label ?? form.openai_image_scope;
 
   return <SettingsTabShell onSave={() => void handleSave()} saving={saving}>
@@ -96,6 +117,7 @@ export function ImageProviderSettingsPanel() {
         { id: "scope", label: "作用范围", ready: active, readyText: scopeLabel, pendingText: "未启用" },
         { id: "video", label: "视频", ready: videoActive, readyText: "Promptoll · Seedance", pendingText: "沿用主渠道" },
         { id: "text", label: "文本", ready: textActive, readyText: `Promptoll · ${form.promptoll_text_model}`, pendingText: "沿用主渠道" },
+        { id: "gemini", label: "Google Gemini", ready: geminiImgActive || geminiVidActive, readyText: [geminiImgActive && "生图", geminiVidActive && "生视频"].filter(Boolean).join(" + "), pendingText: "未启用" },
       ]}
     />
 
@@ -153,6 +175,41 @@ export function ImageProviderSettingsPanel() {
         </LabeledControl>
         <LabeledControl label="看图模型" hint="电商套图规划、风格参考等需要看商品图的调用。">
           <SettingsSelect value={form.promptoll_vision_model || "qwen3-vl-plus"} options={VISION_MODEL_OPTIONS} onChange={(v) => patchField("promptoll_vision_model", v)} />
+        </LabeledControl>
+      </div>
+    </SettingsPanel>
+
+    <SettingsPanel title="Google Gemini 独立渠道（Nano Banana / Omni Flash）" description="独立可选渠道，不覆盖原有主渠道或 Promptoll 配置。开启后，前台模型选择器会独立列出 Google Gemini 生图（Nano Banana 2.1）与生视频（Gemini Omni 1.2 Flash）模型。">
+      <div className="settings-field-grid">
+        <SecretField
+          label="Google Gemini API Key"
+          placeholder="AIza…（aistudio.google.com/apikey）"
+          value={geminiKeyInput}
+          configured={form.has_gemini_api_key}
+          required={form.gemini_image_enabled || form.gemini_video_enabled}
+          clearPending={clearGeminiKey}
+          onUndoClear={() => setClearGeminiKey(false)}
+          error={(form.gemini_image_enabled || form.gemini_video_enabled) && clearGeminiKey ? "请先关闭 Gemini 生图/生视频再清除 Key，或撤销清除。" : undefined}
+          onChange={(value) => { setGeminiKeyInput(value); setClearGeminiKey(false); }}
+          onClear={() => setClearGeminiKey(true)}
+        />
+      </div>
+      <div className="settings-toggle-row mt-5">
+        <div><strong>启用 Gemini 独立生图</strong><span>{hasGeminiKey ? "开启后可在图片生成、漫剧等页面选用 Nano Banana 系列模型。" : "先填写 Google Gemini API Key 再启用。"}</span></div>
+        <Switch aria-label="启用 Gemini 独立生图" checked={form.gemini_image_enabled} onCheckedChange={(value) => patchField("gemini_image_enabled", value)} />
+      </div>
+      <div className="settings-field-grid mt-4">
+        <LabeledControl label="默认 Gemini 生图模型" hint="Nano Banana 2.1 支持 1K/2K/4K 与最多 14 张参考图融合。">
+          <SettingsSelect value={form.gemini_image_model || "gemini-nano-banana-2.1"} options={GEMINI_IMAGE_OPTIONS} onChange={(v) => patchField("gemini_image_model", v)} />
+        </LabeledControl>
+      </div>
+      <div className="settings-toggle-row mt-5">
+        <div><strong>启用 Gemini 独立生视频</strong><span>{hasGeminiKey ? "开启后可在视频生成、漫剧分镜等页面选用 Gemini Omni 1.2 Flash。" : "先填写 Google Gemini API Key 再启用。"}</span></div>
+        <Switch aria-label="启用 Gemini 独立生视频" checked={form.gemini_video_enabled} onCheckedChange={(value) => patchField("gemini_video_enabled", value)} />
+      </div>
+      <div className="settings-field-grid mt-4">
+        <LabeledControl label="默认 Gemini 生视频模型" hint="支持 3–15 秒原生音画视频、首尾帧过渡与最多 6 张参考图。">
+          <SettingsSelect value={form.gemini_video_model || "gemini-omni-1.2-flash"} options={GEMINI_VIDEO_OPTIONS} onChange={(v) => patchField("gemini_video_model", v)} />
         </LabeledControl>
       </div>
     </SettingsPanel>

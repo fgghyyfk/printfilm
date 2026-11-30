@@ -92,6 +92,12 @@ class AdminModelSettingsOut(BaseModel):
     promptoll_text_enabled: bool = False
     promptoll_text_model: str = "deepseek-v4-flash"
     promptoll_vision_model: str = "qwen3-vl-plus"
+    gemini_api_key: str = ""
+    has_gemini_api_key: bool = False
+    gemini_image_enabled: bool = False
+    gemini_image_model: str = "gemini-nano-banana-2.1"
+    gemini_video_enabled: bool = False
+    gemini_video_model: str = "gemini-omni-1.2-flash"
 
     # Aliyun OSS
     oss_enabled: bool = Field(default=False, description="是否启用阿里云 OSS 媒体上传")
@@ -261,6 +267,12 @@ class AdminModelSettingsPatch(BaseModel):
     promptoll_text_enabled: bool | None = None
     promptoll_text_model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:/-]{1,64}$")
     promptoll_vision_model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:/-]{1,64}$")
+    gemini_api_key: str | None = None
+    clear_gemini_api_key: bool = False
+    gemini_image_enabled: bool | None = None
+    gemini_image_model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._\-]{1,64}$")
+    gemini_video_enabled: bool | None = None
+    gemini_video_model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._\-]{1,64}$")
 
     oss_enabled: bool | None = Field(default=None, description="是否启用阿里云 OSS 媒体上传；省略或 null 时不修改")
     oss_endpoint: str | None = Field(default=None, description="阿里云 OSS 服务域名；省略或 null 时不修改")
@@ -419,6 +431,11 @@ def model_config_field_names() -> tuple[str, ...]:
         "promptoll_text_enabled",
         "promptoll_text_model",
         "promptoll_vision_model",
+        "gemini_api_key",
+        "gemini_image_enabled",
+        "gemini_image_model",
+        "gemini_video_enabled",
+        "gemini_video_model",
         "oss_enabled",
         "oss_endpoint",
         "oss_region",
@@ -490,6 +507,7 @@ SECRET_FIELD_FLAGS: dict[str, str] = {
     "volc_tts_api_key": "has_volc_tts_api_key",
     "openai_image_api_key": "has_openai_image_api_key",
     "promptoll_api_key": "has_promptoll_api_key",
+    "gemini_api_key": "has_gemini_api_key",
     "oss_access_key_id": "has_oss_access_key_id",
     "oss_access_key_secret": "has_oss_access_key_secret",
     "tos_access_key": "has_tos_access_key",

@@ -154,10 +154,11 @@ def build_media_catalog(
             _append(model_id=mid, label=label, capability="video")
 
     from app.services.promptoll_video import PROMPTOLL_VIDEO_CHANNEL_ID
+    from app.services.gemini_media import GEMINI_CHANNEL_ID
 
     for channel in channels:
-        # Promptoll 视频渠道只通过逻辑模型（seedance-2.0 等）对外，不列原始上游 ID
-        if not channel.enabled or channel.id == PROMPTOLL_VIDEO_CHANNEL_ID:
+        # Promptoll / Gemini 独立渠道只通过逻辑模型对外，不列原始上游 ID
+        if not channel.enabled or channel.id in {PROMPTOLL_VIDEO_CHANNEL_ID, GEMINI_CHANNEL_ID}:
             continue
         for raw in channel.models:
             mid = (raw or "").strip()
@@ -248,9 +249,46 @@ def catalog_payload(scope: str = "") -> dict[str, Any]:
     if scope == "tools" or seedream_disabled(settings):
         _add_openai_image_option(payload, settings)
     if seedream_disabled(settings):
-        # 生图统一走 GPT：图片模型只列 GPT，不再出现 Seedream 等主渠道模型
-        payload["image_models"] = payload["image_models"][:1]
+        # 生图统一走 GPT：停用 Seedream，但保留已开启的 Google Gemini 独立渠道模型
+        from app.services.gemini_media import is_gemini_image_model
+
+        gpt_head = payload["image_models"][:1]
+        gemini_rows = [row for row in payload["image_models"][1:] if is_gemini_image_model(str(row.get("id") or ""))]
+        payload["image_models"] = [*gpt_head, *gemini_rows]
+    _add_gemini_media_options(payload, settings)
     return payload
+
+
+def _add_gemini_media_options(payload: dict[str, Any], settings) -> None:
+    """后台开启 Google Gemini 独立渠道时，将其生图/生视频模型追加到目录供用户自选（不覆盖原默认模型）。"""
+    from app.services.gemini_media import (
+        GEMINI_IMAGE_MODELS,
+        GEMINI_VIDEO_MODELS,
+        gemini_image_configured,
+        gemini_video_configured,
+    )
+
+    if gemini_image_configured(settings):
+        existing = {normalize_model_name(str(r.get("id") or "")) for r in payload["image_models"]}
+        for mid, meta in GEMINI_IMAGE_MODELS.items():
+            if normalize_model_name(mid) in existing:
+                continue
+            row = _row(model_id=mid, label=meta["label"], recommended=False, capability="image")
+            row["provider"] = "gemini"
+            row["description"] = meta["description"]
+            row["eta_hint"] = meta["eta_hint"]
+            payload["image_models"].append(row)
+
+    if gemini_video_configured(settings):
+        existing = {normalize_model_name(str(r.get("id") or "")) for r in payload["video_models"]}
+        for mid, meta in GEMINI_VIDEO_MODELS.items():
+            if normalize_model_name(mid) in existing:
+                continue
+            row = _row(model_id=mid, label=meta["label"], recommended=False, capability="video")
+            row["provider"] = "gemini"
+            row["description"] = meta["description"]
+            row["eta_hint"] = meta["eta_hint"]
+            payload["video_models"].append(row)
 
 
 def _add_openai_image_option(payload: dict[str, Any], settings) -> None:
