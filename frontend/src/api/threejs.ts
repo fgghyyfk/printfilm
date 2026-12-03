@@ -154,6 +154,49 @@ export interface ThreejsRenderTask {
   synced_spec?: ThreejsSpec | null
   created_at?: string | null
   finished_at?: string | null
+  /** 提交时预扣（冻结）的点数，单位分 */
+  billing_estimate_fen?: number
+  /** 计费状态：none / frozen / settled / skipped 等 */
+  billing_status?: string
+}
+
+/** 配音引擎策略：auto 平台默认 / edge_tts 免费老师声 / local_indextts 局域网 / none 无配音 */
+export type ThreejsTtsProvider = 'auto' | 'edge_tts' | 'local_indextts' | 'none'
+
+/** 背景音乐策略：auto 平台曲库 / math_bgm 小学课堂纯音乐 / acestep / none */
+export type ThreejsBgmMode = 'auto' | 'math_bgm' | 'acestep' | 'none'
+
+/** 提交渲染请求体 */
+export interface ThreejsRenderRequest {
+  spec: ThreejsSpec
+  aspect: '9:16' | '16:9'
+  fps: number
+  voice_id: string
+  tts_provider?: ThreejsTtsProvider
+  bgm_mode?: ThreejsBgmMode
+  mascot_mode?: ThreejsMascotMode
+  mascot_image_url?: string
+}
+
+/** 报价请求体：只含影响价格的参数 */
+export type ThreejsQuoteRequest = Pick<ThreejsRenderRequest, 'spec' | 'aspect' | 'fps' | 'voice_id' | 'tts_provider' | 'bgm_mode'>
+
+/** 渲染导出报价（金额单位：分） */
+export interface ThreejsQuoteResponse {
+  billing_enabled: boolean
+  total_seconds: number
+  scene_count: number
+  fps: number
+  rate_fen_per_sec: number
+  fps_multiplier: number
+  render_fen: number
+  tts_fen: number
+  estimated_fen: number
+  aspect: '9:16' | '16:9'
+  bgm_mode: ThreejsBgmMode
+  /** 当前可用余额（余额 - 冻结）；未登录为 null */
+  balance_fen: number | null
+  sufficient: boolean
 }
 
 /** 将后端 /static 相对地址解析为完整可访问地址。 */
@@ -186,18 +229,14 @@ export function planThreejsSpec(body: {
   return request('/api/threejs/plan', { method: 'POST', body: JSON.stringify(body) })
 }
 
-/** 提交 Three.js 科普底座异步渲染任务。 */
-export function submitThreejsRender(body: {
-  spec: ThreejsSpec
-  aspect: '9:16' | '16:9'
-  fps: number
-  voice_id: string
-  tts_provider?: 'auto' | 'local_indextts' | 'none'
-  bgm_mode?: 'auto' | 'acestep' | 'none'
-  mascot_mode?: ThreejsMascotMode
-  mascot_image_url?: string
-}): Promise<ThreejsRenderTask> {
+/** 提交 Three.js 科普底座异步渲染任务（余额不足返回 402，由全局计费提示接管）。 */
+export function submitThreejsRender(body: ThreejsRenderRequest): Promise<ThreejsRenderTask> {
   return request('/api/threejs/render', { method: 'POST', body: JSON.stringify(body) })
+}
+
+/** 获取渲染导出点数报价；已登录时附带可用余额与是否足额。 */
+export function quoteThreejsRender(body: ThreejsQuoteRequest): Promise<ThreejsQuoteResponse> {
+  return request<ThreejsQuoteResponse>('/api/threejs/quote', { method: 'POST', body: JSON.stringify(body) })
 }
 
 /** 查询单个 Three.js 渲染任务状态。 */
@@ -346,6 +385,7 @@ export const threejsApi = {
   getCatalog: getThreejsCatalog,
   planSpec: planThreejsSpec,
   submitRender: submitThreejsRender,
+  quoteRender: quoteThreejsRender,
   getTask: getThreejsTask,
   listHistory: listThreejsHistory,
   getMathCurriculum,

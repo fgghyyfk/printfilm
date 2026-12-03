@@ -273,6 +273,17 @@ async def estimate_task_fen(db: AsyncSession, task: TaskRun, settings: Settings 
         return estimate_phase_fen(project, phase, settings=s)
 
     if domain == "kepu":
+        if task_type == "threejs_render":
+            # Three.js 3D 工作台导出：与报价接口共用 threejs_studio.billing 单一公式
+            from app.services.threejs_studio.billing import estimate_threejs_render_quote
+
+            return estimate_threejs_render_quote(
+                payload.get("spec") or {},
+                fps=int(payload.get("fps") or 30),
+                tts_provider=str(payload.get("tts_provider") or "auto"),
+                voice_id=str(payload.get("voice_id") or ""),
+                settings=s,
+            )["estimated_fen"]
         if task_type in {"shot_regen_image"}:
             return _catalog_image_fen(s, payload=payload)
         if task_type in {"shot_regen_video"}:

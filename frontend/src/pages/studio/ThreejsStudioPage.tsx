@@ -19,12 +19,21 @@ import {
 } from '../../api/threejs'
 import AppShell from '../../components/layout/AppShell'
 import ThreejsBasePickerModal from './threejs/ThreejsBasePickerModal'
+import ThreejsOneClickBanner from './threejs/ThreejsOneClickBanner'
 import ThreejsPreviewPanel from './threejs/ThreejsPreviewPanel'
 import ThreejsRenderStep, { type BgmMode } from './threejs/ThreejsRenderStep'
 import ThreejsStepper from './threejs/ThreejsStepper'
 import ThreejsStoryboardStep from './threejs/ThreejsStoryboardStep'
 import ThreejsTopicStep from './threejs/ThreejsTopicStep'
 import {
+  MATH_PRESET_CONFIG,
+  formatYuan,
+  loginHref,
+  parseStudioEntryParams,
+  ttsProviderForVoice,
+} from './threejs/threejsMathPreset'
+import {
+  MATH_PRESET_GROUP,
   THEME_AUTO,
   appendScene,
   applyBaseToAll,
@@ -39,6 +48,7 @@ import {
   type StudioStep,
 } from './threejs/threejsStudioModel'
 import { useThreejsPreview } from './threejs/useThreejsPreview'
+import { useThreejsQuote } from './threejs/useThreejsQuote'
 import './threejsStudio.css'
 import './threejs/threejsWorkbench.css'
 
@@ -86,6 +96,8 @@ export default function ThreejsStudioPage() {
   const [bgmMode, setBgmMode] = useState<BgmMode>('auto')
   const [rendering, setRendering] = useState(false)
   const [activeTask, setActiveTask] = useState<ThreejsRenderTask | null>(null)
+  /* 一键同款直达第 3 步时的提示条（课程名 + 幕数），为空不展示 */
+  const [oneClick, setOneClick] = useState<{ title: string; scenes: number } | null>(null)
 
   const baseMap = useMemo(() => {
     const map: Record<string, ThreejsBaseMeta> = {}
@@ -100,6 +112,19 @@ export default function ThreejsStudioPage() {
 
   const preview = useThreejsPreview({ effectiveSpec, aspect, fps, ready: !loading && Boolean(catalog) })
   const { setActiveIdx, exitSample, jumpToScene } = preview
+
+  /* 第 3 步实时点数报价（剧本 / 帧率 / 音色 / BGM / 画幅变化时防抖刷新） */
+  const quoteState = useThreejsQuote({ enabled: step === 3, spec: effectiveSpec, aspect, fps, voiceId, bgmMode })
+  const loggedIn = Boolean(localStorage.getItem('token'))
+
+  /** 一键带入数学课全套导出参数：各幕护眼主题、无吉祥物、30fps、女老师配音、课堂纯音乐。 */
+  const applyMathPreset = useCallback(() => {
+    setTheme(MATH_PRESET_CONFIG.theme)
+    setMascotMode(MATH_PRESET_CONFIG.mascotMode)
+    setFps(MATH_PRESET_CONFIG.fps)
+    setVoiceId(MATH_PRESET_CONFIG.voiceId)
+    setBgmMode(MATH_PRESET_CONFIG.bgmMode)
+  }, [])
 
   /** 载入一份完整剧本（示例或 AI 规划结果），预览回到第 1 幕。 */
   const loadSpec = useCallback((next: ThreejsSpec) => {
@@ -141,11 +166,15 @@ export default function ThreejsStudioPage() {
     return () => { alive = false }
   }, [])
 
-  /* 从数学案例馆跳转（?math_course=<id>）：目录就绪后载入整集剧本，直达第 2 步实时预览 */
+  /*
+   * 从数学案例馆跳转（?math_course=<id>&aspect=&preset_cfg=math&step=）：目录就绪后载入整集剧本，
+   * 一键带入全套数学课参数（URL 画幅优先），step=3 直达确认点数生成，否则进第 2 步微调
+   */
   const [searchParams] = useSearchParams()
-  const mathCourseId = searchParams.get('math_course') || ''
+  const entry = useMemo(() => parseStudioEntryParams(searchParams), [searchParams])
   const loadedCourseRef = useRef('')
   useEffect(() => {
+    const { mathCourseId } = entry
     if (!mathCourseId || !catalog || loadedCourseRef.current === mathCourseId) return
     loadedCourseRef.current = mathCourseId
     let alive = true
@@ -153,16 +182,20 @@ export default function ThreejsStudioPage() {
       .then((course) => {
         if (!alive) return
         loadSpec(course.spec)
+        if (entry.aspect) setAspect(entry.aspect)
+        applyMathPreset()
         setActivePresetId('')
-        setNotice(`已载入数学课「${course.grade_label} · ${course.title}」（${course.scene_count} 幕 · ${course.duration_label}），可逐幕改文案或更换底座后导出 MP4。`)
+        setNotice(`已载入数学课「${course.grade_label} · ${course.title}」（${course.scene_count} 幕 · ${course.duration_label}），已带入老师配音与课堂 BGM，可逐幕改文案或更换底座后导出 MP4。`)
         setError('')
-        setStep(2)
+        const target = entry.step ?? 2
+        setOneClick(target === 3 ? { title: course.title, scenes: course.scene_count } : null)
+        setStep(target)
       })
       .catch((cause) => {
         if (alive) setError(cause instanceof Error ? cause.message : '数学课程载入失败')
       })
     return () => { alive = false }
-  }, [mathCourseId, catalog, loadSpec])
+  }, [entry, catalog, loadSpec, applyMathPreset])
 
   /* 轮询进行中的渲染任务，结束后刷新历史 */
   useEffect(() => {
@@ -195,7 +228,11 @@ export default function ThreejsStudioPage() {
     if (!found) return
     loadSpec(found.spec)
     setActivePresetId(presetId)
-    setNotice(`已载入示例「${found.name}」，可逐幕改文案或更换底座。`)
+    const isMath = found.group === MATH_PRESET_GROUP
+    if (isMath) applyMathPreset()
+    setNotice(isMath
+      ? `已载入数学课「${found.name}」，并带入温柔女老师配音与课堂纯音乐 BGM，可逐幕改文案或更换底座。`
+      : `已载入示例「${found.name}」，可逐幕改文案或更换底座。`)
     setError('')
     goStep(2)
   }
@@ -293,9 +330,14 @@ export default function ThreejsStudioPage() {
     setActiveIdx(spec.scenes.length)
   }
 
-  /** 提交渲染任务。 */
+  /** 提交渲染任务：未登录先引导登录（保留 URL 参数）；402 余额不足由全局计费提示接管并刷新报价。 */
   async function handleRender() {
     if (!effectiveSpec) return
+    if (!localStorage.getItem('token')) {
+      setError('生成 MP4 需要先登录，登录后会回到当前页面并保留全部参数。')
+      window.location.assign(loginHref())
+      return
+    }
     setRendering(true)
     setError('')
     try {
@@ -304,15 +346,22 @@ export default function ThreejsStudioPage() {
         aspect,
         fps,
         voice_id: voiceId,
+        tts_provider: ttsProviderForVoice(voiceId),
         bgm_mode: bgmMode,
         mascot_mode: mascotMode,
         mascot_image_url: mascotImageUrl.trim(),
       })
       setActiveTask(task)
       if (!RUNNING_STATUSES.includes(task.status)) setRendering(false)
+      quoteState.refresh()
     } catch (cause) {
       setRendering(false)
-      setError(cause instanceof Error ? cause.message : '提交渲染任务失败')
+      // 402 余额不足：全局 BillingAlertHost 已弹充值引导，这里补一句含预计金额的提示并刷新余额
+      const need = quoteState.quote ? `（本次预计 ${formatYuan(quoteState.quote.estimated_fen)}）` : ''
+      const is402 = (cause as { status?: number } | null)?.status === 402
+      if (is402) quoteState.refresh()
+      setError(is402 ? `余额不足${need}，请前往「定价与充值」充值后再生成。`
+        : cause instanceof Error ? cause.message : '提交渲染任务失败')
     }
   }
 
@@ -377,6 +426,9 @@ export default function ThreejsStudioPage() {
                 />
               )}
 
+              {step === 3 && oneClick && (
+                <ThreejsOneClickBanner {...oneClick} aspect={aspect} fps={fps} onBack={() => { setOneClick(null); goStep(2) }} />
+              )}
               {step === 3 && (
                 <ThreejsRenderStep
                   catalog={catalog}
@@ -405,6 +457,10 @@ export default function ThreejsStudioPage() {
                   onRender={() => void handleRender()}
                   activeTask={activeTask}
                   history={history}
+                  quote={quoteState.quote}
+                  quoteLoading={quoteState.loading}
+                  quoteError={quoteState.error}
+                  loggedIn={loggedIn}
                 />
               )}
             </div>

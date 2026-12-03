@@ -14,6 +14,7 @@ from app.database import AsyncSessionLocal
 from app.models_tasks import TaskRun
 from app.services import storage
 from app.services.threejs_studio.audio_sync import build_threejs_audio_and_sync
+from app.services.threejs_studio.billing import record_threejs_render_usage, spec_total_seconds
 from app.services.threejs_studio.planner import normalize_threejs_spec
 
 logger = logging.getLogger(__name__)
@@ -146,6 +147,13 @@ async def render_threejs_task(task: TaskRun) -> dict[str, Any]:
     cover_url = f"/static/generated/threejs/{run_slug}/cover.jpg" if cover_jpg.exists() else None
     spec_url = f"/static/generated/threejs/{run_slug}/synced_spec.json"
 
+    # 成片已落盘：按配音对齐后的真实总时长记账，交由 settle_task 多退少补（失败路径不记账即全额退回）
+    actual_dur = float(synced_spec.get("total_duration") or spec_total_seconds(synced_spec))
+    await record_threejs_render_usage(
+        task.id, int(task.requested_by), actual_seconds=actual_dur,
+        fps=int(synced_spec["fps"]), aspect=str(synced_spec["aspect"]),
+    )
+
     return {
         "ok": True,
         "kind": "video",
@@ -160,4 +168,6 @@ async def render_threejs_task(task: TaskRun) -> dict[str, Any]:
         "aspect": synced_spec["aspect"],
         "duration": synced_spec.get("total_duration"),
         "synced_spec": synced_spec,
+        "billed_seconds": round(actual_dur, 2),
+        "estimated_fen": int(task.billing_estimate_fen or 0),
     }

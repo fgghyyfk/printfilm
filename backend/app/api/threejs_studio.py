@@ -11,7 +11,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.deps import get_current_user
+from app.deps import get_current_user, get_optional_user
 from app.models import User
 from app.models_tasks import TaskRun
 from app.schemas_tasks import TaskCreateRequest
@@ -24,6 +24,7 @@ from app.services.threejs_studio import (
     normalize_threejs_spec,
     plan_threejs_spec,
 )
+from app.services.threejs_studio.billing import estimate_threejs_render_quote
 from app.services.threejs_studio.math_curriculum import (
     ensure_scene_audio,
     get_course_audio_manifest,
@@ -60,10 +61,21 @@ class ThreejsRenderRequest(BaseModel):
     aspect: str = Field(default="9:16", pattern="^(9:16|16:9)$", description="导出画幅")
     fps: int = Field(default=30, ge=24, le=60, description="导出帧率（30 或 60）")
     voice_id: str = Field(default="", max_length=128, description="配音音色 ID（空则用平台默认）")
-    tts_provider: str = Field(default="auto", pattern="^(auto|local_indextts|none)$", description="配音引擎策略")
-    bgm_mode: str = Field(default="auto", pattern="^(auto|acestep|none)$", description="背景音乐策略")
+    tts_provider: str = Field(default="auto", pattern="^(auto|edge_tts|local_indextts|none)$", description="配音引擎策略")
+    bgm_mode: str = Field(default="auto", pattern="^(auto|math_bgm|acestep|none)$", description="背景音乐策略")
     mascot_mode: str | None = Field(default=None, pattern="^(none|2d_sprite|procedural)$", description="覆盖剧本中的吉祥物模式")
     mascot_image_url: str = Field(default="", max_length=1024, description="2D 角色贴片地址")
+
+
+class ThreejsQuoteRequest(BaseModel):
+    """Three.js 渲染导出报价请求体（与渲染请求共用影响价格的参数）。"""
+
+    spec: dict[str, Any] = Field(..., description="标准 Three.js 剧本 JSON")
+    aspect: str = Field(default="9:16", pattern="^(9:16|16:9)$", description="导出画幅")
+    fps: int = Field(default=30, ge=24, le=60, description="导出帧率（30 或 60）")
+    voice_id: str = Field(default="", max_length=128, description="配音音色 ID")
+    tts_provider: str = Field(default="auto", pattern="^(auto|edge_tts|local_indextts|none)$", description="配音引擎策略")
+    bgm_mode: str = Field(default="auto", pattern="^(auto|math_bgm|acestep|none)$", description="背景音乐策略")
 
 
 def _serialize_threejs_task(task: TaskRun) -> dict[str, Any]:
@@ -86,6 +98,8 @@ def _serialize_threejs_task(task: TaskRun) -> dict[str, Any]:
         "synced_spec": res.get("synced_spec"),
         "created_at": task.created_at.isoformat() if task.created_at else None,
         "finished_at": task.finished_at.isoformat() if task.finished_at else None,
+        "billing_estimate_fen": int(task.billing_estimate_fen or 0),
+        "billing_status": task.billing_status,
     }
 
 
@@ -217,6 +231,28 @@ async def plan_spec(
         "spec": spec,
         "used_fallback": used_fallback,
     }
+
+
+@router.post(
+    "/quote",
+    summary="Three.js 渲染导出点数报价",
+    description="无需登录即可查看报价；已登录时一并返回当前可用余额（余额 - 冻结）与是否足额。与提交渲染时的预扣同一公式。",
+)
+async def quote_render(
+    body: ThreejsQuoteRequest,
+    user: User | None = Depends(get_optional_user),
+) -> dict[str, Any]:
+    """按剧本时长、帧率与配音策略返回透明报价；未登录时 balance_fen 为 null。"""
+    quote = estimate_threejs_render_quote(
+        body.spec, fps=body.fps, tts_provider=body.tts_provider, voice_id=body.voice_id,
+    )
+    balance: int | None = None
+    sufficient = True
+    if user is not None:
+        balance = int(user.balance_fen or 0) - int(user.frozen_fen or 0)
+        sufficient = (not quote["billing_enabled"]) or balance >= int(quote["estimated_fen"])
+    return {**quote, "aspect": body.aspect, "bgm_mode": body.bgm_mode,
+            "balance_fen": balance, "sufficient": sufficient}
 
 
 @router.post(

@@ -438,7 +438,7 @@ def billing_key_to_capability(billing_key: str) -> str:
         return "llm"
     if key in ("seedream", "avatar_image"):
         return "image"
-    if key == "avatar_video":
+    if key in ("avatar_video", "threejs_render"):
         return "video"
     if key == "avatar_tts":
         return "tts"

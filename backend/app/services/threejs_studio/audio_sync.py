@@ -64,8 +64,43 @@ async def _synthesize_via_local_indextts(text: str, voice_id: str, dest: Path, b
         return False
 
 
+EDGE_DEFAULT_VOICE = "zh-CN-XiaoxiaoNeural"
+EDGE_RETRIES = 3
+
+
+async def _synthesize_via_edge_tts(text: str, voice_id: str, dest: Path) -> bool:
+    """edge-tts 免费合成单句：与数学案例馆同款口语化 + 语速，MP3 解码为 WAV 写入 dest（最多 3 次重试）。"""
+    import edge_tts
+
+    from app.services.threejs_studio.math_curriculum.audio import DEFAULT_MATH_RATE, to_spoken_math
+
+    voice = voice_id.removeprefix("edge:").strip() or EDGE_DEFAULT_VOICE
+    spoken = to_spoken_math(text) or text
+    tmp_mp3 = dest.with_suffix(".edge.mp3")
+    for attempt in range(EDGE_RETRIES):
+        try:
+            await edge_tts.Communicate(spoken, voice=voice, rate=DEFAULT_MATH_RATE).save(str(tmp_mp3))
+            if tmp_mp3.is_file() and tmp_mp3.stat().st_size > 0:
+                await asyncio.to_thread(
+                    subprocess.run,
+                    ["ffmpeg", "-y", "-v", "error", "-i", str(tmp_mp3), "-ar", "48000", "-ac", "2", "-f", "wav", str(dest)],
+                    check=True,
+                )
+                tmp_mp3.unlink(missing_ok=True)
+                return dest.is_file() and dest.stat().st_size > 1000
+        except Exception as exc:  # noqa: BLE001 - 网络类异常种类多，统一重试
+            logger.warning("edge-tts clip attempt %s failed (%s): %s", attempt + 1, text[:16], exc)
+        if attempt < EDGE_RETRIES - 1:
+            await asyncio.sleep(0.8 * (2 ** attempt))
+    tmp_mp3.unlink(missing_ok=True)
+    return False
+
+
 async def _synthesize_clip(text: str, voice_id: str, dest: Path, tts_provider: str = "auto") -> bool:
-    """合成单句旁白：支持映创原生 TTS（TokenFree / edge-tts）与可选局域网 IndexTTS。"""
+    """合成单句旁白：支持映创原生 TTS（TokenFree / edge-tts）、数学老师 edge-tts 与可选局域网 IndexTTS。"""
+    if tts_provider == "edge_tts" or voice_id.startswith("edge:"):
+        # 免费 edge-tts 老师声：失败时不回退付费 TTS，避免未预扣的配音费
+        return await _synthesize_via_edge_tts(text, voice_id, dest)
     local_url = (os.environ.get("THREEJS_INDEXTTS_URL") or "").strip()
     if tts_provider == "local_indextts" or (tts_provider == "auto" and local_url and voice_id.startswith("local:")):
         if local_url:
@@ -88,6 +123,12 @@ async def _resolve_bgm_file(work_dir: Path, duration: float, mood: str, bgm_mode
     """获取真实 BGM：优先映创本地曲库，或可选局域网 ACE-Step 1.5；无真实曲目则保持干净无垫乐。"""
     if bgm_mode == "none":
         return None
+    if bgm_mode == "math_bgm":
+        # 小学课堂轻快纯音乐：与案例馆试听同一首，缺失时回退本地曲库「轻快」
+        math_bgm = storage.GENERATED_ROOT / "math_audio" / "_bgm.mp3"
+        if math_bgm.is_file():
+            return math_bgm
+        return bgm.resolve_bgm_path("轻快")
     if bgm_mode == "acestep":
         acestep_url = (os.environ.get("THREEJS_ACESTEP_URL") or "").strip()
         if acestep_url:

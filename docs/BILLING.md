@@ -129,6 +129,17 @@ billing_expr USD sell = official_CNY / 7.3 * 1.5
 
 排队：`avatar_auto` 与数字人项目的视频阶段走 **GPU 长任务槽位池**（`services/tasks/gpu_pool.py`），不占全站 Worker 槽位；默认全站 2 个、单用户 1 个，可在后台「系统设置 → 运行时」调整（`task_gpu_max_concurrency` / `task_gpu_user_max_concurrency`）。各用户的分段轮流进入 GPU 队列。
 
+### Three.js 3D 工作台导出（/studio/threejs）
+
+`kepu/threejs_render` 由自建 Headless Chrome 渲染，没有上游账单。单一真相源是 `services/threejs_studio/billing.py`，报价接口、TaskRun 预扣和成片记账都用它：
+
+- 渲染成本 = `max(成片秒数, 2)` × 单价 × 帧率系数，向上取整到分。单价取 `threejs_render_fen_per_sec`，**配置为 0 时按 1 分/秒**，以保证开启计费后一定会扣费。60fps 的帧率系数是 1.5，30fps 是 1.0。用户实扣 = 成本 × `billing_markup`。
+- 使用平台付费 TTS（`tts_provider=auto` 且音色不以 `edge:` / `local:` 开头）时，预扣再加 `billing_est_tts_tokens × 幕数` 的配音估价，乘估价缓冲。edge-tts（`edge:*` / `edge_tts`）、本地 IndexTTS 和无配音不收配音费。edge-tts 失败时不会回退到付费 TTS。
+- 预扣：`estimate_task_fen` 按剧本各幕时长估价，余额不足时由 `create_task` 返回 402。
+- 实扣：`final.mp4` 落盘后写一行 `billing_key=threejs_render`、`provider=threejs`、`model=threejs_{fps}fps` 的用量，其中 `raw.cost_fen` 按配音对齐后的真实总时长计算；能力归类为 `video`。之后由 `settle_task` 多退少补。渲染失败时没有用量行，冻结金额全额退回。
+- 报价：`POST /api/threejs/quote` 无需登录。登录后额外返回可用余额（`balance_fen - frozen_fen`）和 `sufficient`。
+- 调价：在后台系统设置中修改 `threejs_render_fen_per_sec`（0–10000）。
+
 ## TaskRun 计费流程
 
 AI 短视频的图片与镜头视频分阶段预占，只计尚未交付的素材。视频快照与执行共用分镜 `segment_script` 的段落时长、站点时长边界、声音开关、清晰度及画幅；不再只按旧 `shot.duration` 截整后预占。图片任务同时预留固定画风图、用户图与前镜引用槽位，视频任务预留本镜图片与前镜尾帧槽位，超过模型参考图上限时在受理阶段拒绝，不等付费调用后才发现参数不兼容。

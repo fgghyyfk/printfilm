@@ -1,10 +1,11 @@
 /**
  * 数学课程卡片：16:9 真实 3D 底座封面 + 年级/领域标签 + 精确时长，
- * 标题、一句话亮点、知识要点 chips、所用底座芯片，以及「观看 3D 动画课」「工作台二创」两个入口。
+ * 标题、一句话亮点、知识要点 chips、所用底座芯片，以及「观看 3D 动画课」「一键同款生成」两个入口。
  */
 import { Link } from 'react-router-dom'
 import { Clapperboard, Layers, Play } from 'lucide-react'
 import { resolveThreejsUrl, type MathCurriculumSummary } from '../../../api/threejs'
+import { mathStudioLink } from './mathStudioLink'
 
 interface Props {
   course: MathCurriculumSummary
@@ -43,8 +44,8 @@ export default function MathCourseCard({ course, onPlay }: Props) {
         <button type="button" className="ms-btn ms-btn-primary" onClick={() => onPlay(course.id)}>
           <Play size={14} /> 观看 3D 动画课
         </button>
-        <Link className="ms-btn ms-btn-ghost" to={`/studio/threejs?math_course=${encodeURIComponent(course.id)}`}>
-          <Clapperboard size={14} /> 工作台二创
+        <Link className="ms-btn ms-btn-ghost" to={mathStudioLink(course.id, '16:9', 3)} title="带齐剧本、老师配音、课堂 BGM 与画幅，直达确认点数生成 MP4">
+          <Clapperboard size={14} /> 一键同款生成
         </Link>
       </div>
     </article>

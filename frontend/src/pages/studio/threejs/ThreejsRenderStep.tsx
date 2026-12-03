@@ -1,21 +1,25 @@
 /**
  * 第 3 步 · 画面风格与渲染导出：画幅、主视觉色盘、吉祥物槽位、配音、BGM、帧率、高级 JSON，
- * 一键提交渲染并展示实时进度、内嵌成片播放下载与最近渲染历史。
+ * 预计消耗点数明细卡 + 标价主按钮提交渲染，并展示实时进度、内嵌成片播放下载与最近渲染历史。
  */
 import { Download, Film, LoaderCircle } from 'lucide-react'
 import type { VoicePreset } from '../../../api'
 import {
   resolveThreejsUrl,
+  type ThreejsBgmMode,
   type ThreejsCatalog,
   type ThreejsMascotMode,
+  type ThreejsQuoteResponse,
   type ThreejsRenderTask,
   type ThreejsSpec,
 } from '../../../api/threejs'
 import Button from '../../../components/ui/Button'
+import ThreejsCostCard from './ThreejsCostCard'
 import ThreejsJsonEditor from './ThreejsJsonEditor'
+import { EDGE_VOICE_OPTIONS, formatYuan } from './threejsMathPreset'
 import { THEME_AUTO, type StudioAspect } from './threejsStudioModel'
 
-export type BgmMode = 'auto' | 'acestep' | 'none'
+export type BgmMode = ThreejsBgmMode
 
 /** 任务状态中文名 */
 const STATUS_LABEL: Record<string, string> = {
@@ -50,6 +54,18 @@ interface Props {
   onRender: () => void
   activeTask: ThreejsRenderTask | null
   history: ThreejsRenderTask[]
+  /* 实时报价 */
+  quote: ThreejsQuoteResponse | null
+  quoteLoading: boolean
+  quoteError: string
+  loggedIn: boolean
+}
+
+/** 主按钮文案：计费开启时标出预计费用，否则保持原文案。 */
+function renderButtonLabel(rendering: boolean, quote: ThreejsQuoteResponse | null): string {
+  if (rendering) return '正在后台渲染 MP4…'
+  if (quote?.billing_enabled) return `确认消耗 ${formatYuan(quote.estimated_fen)} · 生成 MP4 成片`
+  return '提交渲染导出成片 MP4'
 }
 
 /** 第 3 步风格与导出面板。 */
@@ -57,9 +73,11 @@ export default function ThreejsRenderStep(props: Props) {
   const {
     catalog, spec, voices, aspect, onAspect, theme, onTheme, mascotMode, onMascotMode,
     mascotImageUrl, onMascotImageUrl, voiceId, onVoiceId, bgmMode, onBgmMode, fps, onFps,
-    onApplyJson, rendering, onRender, activeTask, history,
+    onApplyJson, rendering, onRender, activeTask, history, quote, quoteLoading, quoteError, loggedIn,
   } = props
   const totalSec = (spec?.scenes || []).reduce((sum, sc) => sum + (sc.duration || 6), 0)
+  /* 已登录且计费开启、报价明确余额不足时禁用提交（未登录点击会引导登录） */
+  const blockedByBalance = Boolean(loggedIn && quote?.billing_enabled && !quote.sufficient)
 
   return (
     <>
@@ -124,13 +142,19 @@ export default function ThreejsRenderStep(props: Props) {
           <label className="t3-field">
             <span>配音音色</span>
             <select value={voiceId} onChange={(e) => onVoiceId(e.target.value)}>
-              <option value="">平台默认配音</option>
-              {voices.map((v) => <option key={v.id} value={v.speaker || v.id}>{v.label}</option>)}
+              <optgroup label="免费老师声（推荐）">
+                {EDGE_VOICE_OPTIONS.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+              </optgroup>
+              <optgroup label="平台配音">
+                <option value="">平台默认配音</option>
+                {voices.map((v) => <option key={v.id} value={v.speaker || v.id}>{v.label}</option>)}
+              </optgroup>
             </select>
           </label>
           <label className="t3-field">
             <span>背景音乐</span>
             <select value={bgmMode} onChange={(e) => onBgmMode(e.target.value as BgmMode)}>
+              <option value="math_bgm">小学课堂轻快纯音乐（推荐）</option>
               <option value="auto">平台本地曲库</option>
               <option value="acestep">ACE-Step 1.5 纯音乐</option>
               <option value="none">纯旁白无 BGM</option>
@@ -174,10 +198,14 @@ export default function ThreejsRenderStep(props: Props) {
         <div className="t3-card-head">
           <h2><Film size={17} /> 渲染导出</h2>
         </div>
-        <Button variant="lime" block disabled={rendering || !spec} onClick={onRender}>
+        <ThreejsCostCard quote={quote} loading={quoteLoading} error={quoteError} bgmMode={bgmMode} loggedIn={loggedIn} />
+        <Button variant="lime" block disabled={rendering || !spec || blockedByBalance} onClick={onRender}>
           {rendering ? <LoaderCircle size={16} className="sv-spin" /> : <Film size={16} />}
-          {rendering ? '正在后台渲染 MP4…' : '提交渲染导出成片 MP4'}
+          {renderButtonLabel(rendering, quote)}
         </Button>
+        {quote?.billing_enabled && (
+          <p className="t3-cost-footnote">按成片实际时长结算，渲染失败自动全额退回</p>
+        )}
 
         {activeTask && (
           <div className="t3-progress-wrap" aria-live="polite">

@@ -11,6 +11,7 @@ import {
   Volume2, VolumeX, X,
 } from 'lucide-react'
 import { resolveThreejsUrl } from '../../../api/threejs'
+import { mathStudioLink } from './mathStudioLink'
 import { formatClock, useMathCoursePlayer, type PlayerAspect } from './useMathCoursePlayer'
 
 interface Props {
@@ -165,9 +166,15 @@ function PlayerDialog({ courseId, onClose }: { courseId: string; onClose: () => 
               </div>
             )}
 
-            <Link className="ms-cta" to={`/studio/threejs?math_course=${encodeURIComponent(courseId)}`} onClick={onClose}>
-              载入 3D 工作台二创 / 导出 MP4 →
-            </Link>
+            <div className="ms-cta-group">
+              <Link className="ms-cta" to={mathStudioLink(courseId, aspect, 3)} onClick={onClose}
+                title="带齐剧本、温柔女老师配音、课堂 BGM 与当前画幅，直达确认点数生成">
+                一键同款生成 MP4 →
+              </Link>
+              <Link className="ms-cta ms-cta-ghost" to={mathStudioLink(courseId, aspect, 2)} onClick={onClose}>
+                进分镜微调
+              </Link>
+            </div>
           </aside>
         </div>
       </section>

@@ -447,6 +447,10 @@
   background: linear-gradient(90deg, var(--ms-green), #0f766e);
 }
 .ms-cta:hover { filter: brightness(1.08); }
+/* 播放器底部双 CTA：主按钮一键同款生成，次按钮进分镜微调 */
+.ms-cta-group { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.ms-cta-group .ms-cta { margin-top: 0; }
+.ms-cta-ghost { color: var(--ms-green); background: transparent; border: 1px solid currentColor; font-weight: 700; }
 
 @keyframes ms-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes ms-pop-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
