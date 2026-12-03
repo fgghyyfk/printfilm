@@ -10,6 +10,7 @@ import {
   type ThreejsSceneSpec,
 } from '../../../api/threejs'
 import { SCENE_MAX_DURATION, SCENE_MIN_DURATION, subtitlesToText, textToSubtitles } from './threejsStudioModel'
+import { DeAiToolbar } from '../../../components/writing/DeAiToolbar'
 
 interface Props {
   scene: ThreejsSceneSpec
@@ -128,6 +129,13 @@ export default function ThreejsSceneCard({
             placeholder="例如：新一代封装能效比跃升[[四点八倍]]"
           />
         </label>
+        <DeAiToolbar
+          text={subtitlesToText(scene.subtitles)}
+          mode="short_video"
+          compact
+          dark
+          onApply={(nextText) => onChange({ subtitles: textToSubtitles(nextText, scene.subtitles) })}
+        />
       </div>
     </article>
   )

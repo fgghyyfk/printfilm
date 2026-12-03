@@ -9,6 +9,7 @@ from app.services.drama.script_summary_prompt import (
     SCRIPT_SUMMARY_SYSTEM_PROMPT,
     build_script_summary_user_message,
 )
+from app.services.writing_guard import DRAMA_DIALOGUE_DEAI_RULES
 
 # 正文过短阈值（汉字量近似用去空白后长度）
 MIN_EPISODE_CONTENT_CHARS = 450
@@ -146,9 +147,9 @@ _SCRIPT_ADAPTATION_RULES = """
 4. 景别、运镜适量；3D/CGI 是画面风格，不是往剧情里增加发光网络、地下特效的理由。时间/季节变化写明转场，前后动作与道具状态衔接。
 5. creative 是可选创作备注，不要再复述 summary；summary 是本集事件梗概，正文是唯一拍摄依据。二者冲突时以本集梗概的事件安排为准，同时遵守原文事实。
 """
-EPISODE_BATCH_CONTENT_SYSTEM += _SCRIPT_ADAPTATION_RULES
-EPISODE_BODY_FROM_BRIEF_SYSTEM += _SCRIPT_ADAPTATION_RULES
-EPISODE_OPTIMIZE_SYSTEM += _SCRIPT_ADAPTATION_RULES
+EPISODE_BATCH_CONTENT_SYSTEM += _SCRIPT_ADAPTATION_RULES + DRAMA_DIALOGUE_DEAI_RULES
+EPISODE_BODY_FROM_BRIEF_SYSTEM += _SCRIPT_ADAPTATION_RULES + DRAMA_DIALOGUE_DEAI_RULES
+EPISODE_OPTIMIZE_SYSTEM += _SCRIPT_ADAPTATION_RULES + DRAMA_DIALOGUE_DEAI_RULES
 
 
 def _require_generated_episode_bodies(rows: list[dict[str, Any]]) -> None:

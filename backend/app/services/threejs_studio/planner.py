@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 from app.services.llm_client import LlmUnavailableError, chat_completions
+from app.services.writing_guard import SHORT_VIDEO_DEAI_RULES
 from app.services.threejs_studio.catalog import (
     THREEJS_BASE_BY_ID,
     THREEJS_BASE_IDS,
@@ -64,7 +65,7 @@ _SYSTEM_PROMPT = """你是「映创」3D 科普短视频总导演，擅长把任
   "config": { ...对应底座配置... }
 }
 
-硬性约束：只输出合法 JSON 对象，不要 markdown 代码块或额外解释；顶层包含 series、theme、aspect、fps、scenes。"""
+硬性约束：只输出合法 JSON 对象，不要 markdown 代码块或额外解释；顶层包含 series、theme、aspect、fps、scenes。""" + SHORT_VIDEO_DEAI_RULES
 
 _MIN_SCENES = 1
 _MAX_SCENES = 8

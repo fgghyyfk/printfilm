@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.api import auth, billing, billing_stripe, capabilities, creation, projects, site, tasks, templates, tools
 from app.api import teams, team_billing, team_content, team_edit_locks
-from app.api import project_avatar, threejs_studio
+from app.api import project_avatar, threejs_studio, writing
 from app.api import ecom_elements, ecom_hub, ecom_jobs, ecom_products, ecom_scenes, ecom_set
 from app.api.admin import router as admin_router
 from app.api.drama import router as drama_router
@@ -134,6 +134,7 @@ app.include_router(projects.router, prefix="/api")
 app.include_router(creation.router, prefix="/api")
 app.include_router(project_avatar.router, prefix="/api")
 app.include_router(threejs_studio.router, prefix="/api")
+app.include_router(writing.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")
 app.include_router(billing.router, prefix="/api")
 app.include_router(billing_stripe.router, prefix="/api")

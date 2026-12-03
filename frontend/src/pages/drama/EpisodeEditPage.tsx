@@ -63,6 +63,7 @@ import {
 } from '../../lib/dramaProjectOutputSettings'
 import { DramaFragmentClipSpec } from '../../components/drama/DramaFragmentClipSpec'
 import { FragmentPlanSkillModal } from '../../components/drama/FragmentPlanSkillModal'
+import { DeAiToolbar } from '../../components/writing/DeAiToolbar'
 import { DramaGenTaskDetail } from '../../components/drama/DramaGenTaskDetail'
 import { CircleAlert } from 'lucide-react'
 import { useDramaImageGenQueue } from '../../hooks/useDramaImageGenQueue'
@@ -1639,6 +1640,26 @@ function EpisodeEditInner() {
                 }
               }}
             />
+            {selected ? (
+              <DeAiToolbar
+                text={selected.content || ''}
+                mode="drama"
+                projectId={pid}
+                compact
+                disabled={busy || readOnly}
+                onApply={
+                  !readOnly
+                    ? (nextContent) => {
+                        const fromContent = extractAssetIds(nextContent)
+                        updateSelected({
+                          content: nextContent,
+                          asset_ids: Array.from(new Set([...(selected.asset_ids || []), ...fromContent])),
+                        })
+                      }
+                    : undefined
+                }
+              />
+            ) : null}
 
           {selectedGateIssues.length > 0 ? (
             <ul className="drama-ep-script-issues" aria-live="polite">

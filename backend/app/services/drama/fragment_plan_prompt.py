@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.services.writing_guard import DRAMA_DIALOGUE_DEAI_RULES
+
 FRAGMENT_PLAN_SYSTEM_PROMPT = """你是短剧视频分镜导演，负责把「场记剧本」拆成适合 AI 视频模型（Seedance 2.5）逐条生成的分镜。
 
 ## 输出
@@ -84,7 +86,7 @@ FRAGMENT_PLAN_SYSTEM_PROMPT = """你是短剧视频分镜导演，负责把「�
 - 画面行：「近景：波波头顶亮起绿灯，胸口屏微闪。」
 - 对白行：「波波：很好。记住，月相变化是一个循环……」
 对白镜仍须至少 1 条建立/反应画面行，避免「纯对白白板」。
-"""
+""" + DRAMA_DIALOGUE_DEAI_RULES
 
 
 def build_fragment_plan_user_prompt(

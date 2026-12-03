@@ -27,6 +27,7 @@ import { withReturn } from '../../features/marketplace/ui'
 import { handleBillingError } from '../../lib/billingError'
 import BillingErrorNotice from '../../components/billing/BillingErrorNotice'
 import ComplianceNotice from '../../components/compliance/ComplianceNotice'
+import { DeAiToolbar } from '../../components/writing/DeAiToolbar'
 import EcomSetSourceLink from '../../components/daihuo/EcomSetSourceLink'
 import DaihuoShotMotion from '../../components/daihuo/DaihuoShotMotion'
 import { isDaihuoProject } from '../../lib/daihuoMotion'
@@ -1597,6 +1598,13 @@ title={translateUi("workflow.composeAgainFromTheCurrentShots")}
                       value={editing.narration}
                       onChange={(e) => patchEditingNarration(e.target.value)}
                       rows={editMode === 'narration' ? 6 : 3}
+                    />
+                    <DeAiToolbar
+                      text={editing.narration || ''}
+                      mode="short_video"
+                      compact
+                      disabled={busy}
+                      onApply={(nextNarration) => patchEditingNarration(nextNarration)}
                     />
                     <span className="pf-muted pf-prompt-hint">
                       {translateUi("workflow.syncsToNarrationInTheScriptAndAffectsThe")}

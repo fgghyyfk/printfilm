@@ -7,6 +7,7 @@ from typing import Any
 from app.services.compliance.changes import clean_fields
 from app.services.ecom_set.planner import extract_json
 from app.services.ecom_set.prompts import clip
+from app.services.writing_guard import SHORT_VIDEO_DEAI_RULES
 
 # 每段口播字数（约 4 字/秒）
 SEG_MIN_CHARS = 14
@@ -20,7 +21,7 @@ DAIHUO_SYSTEM = """你是抖音/小红书带货短视频的口播编导。根据
 2. 第一段是 3 秒钩子（痛点/反差/场景提问），最后一段是行动号召（如「点下方链接看看」），不承诺效果。
 3. 每段口播 14–48 字，口语短句，一口气能读完；只讲图里这张图对应的卖点，不同段不要重复同一句话。
 4. 只使用给定的商品信息与卖点，不编造价格、销量、认证、功效数据；不点名其他品牌。
-5. 严禁广告法极限词：最、第一、唯一、顶级、国家级、极致、绝对、100%、全网、永久、万能 等。"""
+5. 严禁广告法极限词：最、第一、唯一、顶级、国家级、极致、绝对、100%、全网、永久、万能 等。""" + SHORT_VIDEO_DEAI_RULES
 
 
 # 动态展示附加要求：每段多给动作建议，动作只能取白名单 key

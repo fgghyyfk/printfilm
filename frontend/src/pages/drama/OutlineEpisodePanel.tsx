@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { dramaApi, resolveDramaMediaUrl, type DramaEpisode, type DramaEpisodeBody, type DramaProject, type DramaScript } from '../../api/drama'
 import { FragmentPlanSkillModal } from '../../components/drama/FragmentPlanSkillModal'
+import { DeAiToolbar } from '../../components/writing/DeAiToolbar'
 import { dialog } from '../../lib/dialog'
 import {
   buildOutlineDirectory,
@@ -98,6 +99,10 @@ type SectionCardProps = {
   onDraftChange: (v: string) => void
   onRegenerate?: () => void
   onCopy: () => void
+  /** 漫剧项目 ID（用于去 AI 味润色计费归属） */
+  projectId?: number
+  /** 预览态直接应用去 AI 味改写：自动切入编辑态等待保存 */
+  onQuickApply?: (nextText: string) => void
   /** 剧本区：解析预览 + 分段编辑 */
   scriptPreview?: ReactNode
 }
@@ -123,6 +128,8 @@ function SectionCard({
   onDraftChange,
   onRegenerate,
   onCopy,
+  projectId,
+  onQuickApply,
   scriptPreview,
 }: SectionCardProps) {
   const { t: translateUi } = useI18n()
@@ -183,6 +190,15 @@ function SectionCard({
                 placeholder={placeholder}
                 disabled={busy}
               />
+              {sectionKey === 'body' || sectionKey === 'summary' ? (
+                <DeAiToolbar
+                  text={draft}
+                  mode="drama"
+                  projectId={projectId}
+                  disabled={busy}
+                  onApply={onDraftChange}
+                />
+              ) : null}
               <div className="drama-ep-section-edit-actions">
                 <button type="button" className="drama-btn-ghost" disabled={busy} onClick={onCancel}>
                   {translateUi("ecomSet.copyModal.cancel")}
@@ -193,7 +209,19 @@ function SectionCard({
               </div>
             </>
           ) : scriptPreview ? (
-            scriptPreview
+            <>
+              {text.trim() ? (
+                <DeAiToolbar
+                  text={text}
+                  mode="drama"
+                  projectId={projectId}
+                  disabled={busy}
+                  compact
+                  onApply={onQuickApply}
+                />
+              ) : null}
+              {scriptPreview}
+            </>
           ) : (
             <p className="drama-pre drama-outline-section-text">{text.trim() || placeholder}</p>
           )}
@@ -946,6 +974,7 @@ export function OutlineEpisodePanel({
           onDraftChange={setSectionDraft}
           onRegenerate={summaryGenerateMode ? () => void handleGenerate(summaryGenerateMode) : undefined}
           onCopy={() => void copyText(selected.summary || '')}
+          projectId={projectId}
         />
         <SectionCard
           sectionKey="body"
@@ -967,6 +996,13 @@ export function OutlineEpisodePanel({
           onDraftChange={setSectionDraft}
           onRegenerate={() => void handleGenerate('body')}
           onCopy={() => void copyText(selected.body || '')}
+          projectId={projectId}
+          onQuickApply={(nextBody) => {
+            setTitleDraft(selected.title || '')
+            setSectionDraft(nextBody)
+            setEditingSection('body')
+            setOpenSections((prev) => new Set(prev).add('body'))
+          }}
           scriptPreview={
             <OutlineScriptPreview
               key={selected.episodeNumber}

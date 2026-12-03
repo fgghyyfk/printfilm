@@ -196,6 +196,10 @@ voice_id 只能取 available_voices 中的ID，未指定时沿用 brief.voice_id
 produce 时 copy_text 仅包含旁白正文（不得放运镜提示、markdown或分镜编号），至少20字。
 ask 时 copy_text 为空。不要宣称已经生成了图片或视频，媒体会在文案产出后由系统自动制作。"""
 
+from app.services.writing_guard import SHORT_VIDEO_DEAI_RULES as _CREATION_DEAI_RULES
+
+_PLANNER_SYSTEM += _CREATION_DEAI_RULES
+
 
 def _requested_preferences(text: str) -> tuple[dict, str | None]:
     """Honor explicit controls even when a text model omits them in its JSON."""

@@ -2859,12 +2859,15 @@ class ArkGateway:
             return self._mock_expand_content(topic, mode)
 
         if mode == "script":
+            from app.services.writing_guard import SHORT_VIDEO_DEAI_RULES
+
             system = (
                 "你是科普短视频文案作者。根据用户主题写一篇可直接用于旁白的完整口播文案。"
                 "只输出严格 JSON：{\"title\":\"作品名\",\"content\":\"完整文案\"}。"
                 "title：8-18 字，吸引人、无标点堆砌。"
                 "content：300-700 字，口语化，分 4-8 个自然段，有开场钩子、知识点、收尾；"
                 "不要 markdown、不要分镜编号、不要标题行。"
+                + SHORT_VIDEO_DEAI_RULES
             )
         else:
             system = (

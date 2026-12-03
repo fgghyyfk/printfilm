@@ -17,6 +17,12 @@ TASK_ALIASES = {
     "video_prompt": "video_prompt",
     "video-prompt": "video_prompt",
     "生视频": "video_prompt",
+    "script_polish": "script_polish",
+    "script-polish": "script_polish",
+    "dialogue": "script_polish",
+    "剧本润色": "script_polish",
+    "台词": "script_polish",
+    "口播": "script_polish",
     "all": "all",
     "*": "all",
 }

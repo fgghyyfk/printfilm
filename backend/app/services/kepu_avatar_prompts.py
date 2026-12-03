@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 
+from app.services.writing_guard import SHORT_VIDEO_DEAI_RULES
+
 # 画风：写实 / 3D 卡通 / 日系动漫。场景图沿用定妆照的画风
 RENDER_STYLES: dict[str, str] = {
     "photo": "photorealistic portrait photography, natural skin texture",
@@ -146,7 +148,7 @@ def script_system(style: str | None, scene_mode: str | None) -> str:
                       "用英文描述背景环境，不要描述人物")
         schema = ('{"title": "标题第一行", "title2": "标题第二行", "segments": [{"title": "小标题(≤10字)", '
                   '"narration": "口播", "scene": "English background description", "keywords": ["重点词"]}]}')
-    return f"{brief}\n{scene_rule}\n{keywords}\n只输出 JSON：{schema}"
+    return f"{brief}\n{scene_rule}\n{keywords}{SHORT_VIDEO_DEAI_RULES}\n只输出 JSON：{schema}"
 
 
 def script_user_prompt(source_text: str, source_type: str, seg_range: tuple[int, int]) -> str:
