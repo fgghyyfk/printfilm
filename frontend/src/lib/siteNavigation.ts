@@ -1,7 +1,7 @@
 /** 导航入口：公开产品位于顶栏，个人资源收进头像菜单。 */
 import { SHORT_VIDEO_LIST_PATH } from './shortVideoRoutes.ts'
 
-export type NavActive = 'home' | 'kaikou' | 'canvas' | 'drama' | 'kepu' | 'video' | 'image' | 'audio' | 'assets' | 'pricing' | 'templates' | 'studio' | 'history' | 'team' | 'tasks' | 'help' | 'settings'
+export type NavActive = 'home' | 'kaikou' | 'canvas' | 'drama' | 'kepu' | 'video' | 'image' | 'audio' | 'assets' | 'pricing' | 'math' | 'templates' | 'studio' | 'history' | 'team' | 'tasks' | 'help' | 'settings'
 
 /** 首页是全站总览入口，独立于具体创作产品分组。 */
 export const HOME_NAV = { key: 'home', path: '/', label: 'nav.home' } as const
@@ -14,7 +14,9 @@ export const CREATION_NAV = [
   { key: 'image', path: '/ecom', label: 'nav.ecom' },
 ] as const
 
+/** 公开资源：小学数学 3D 动画课程案例馆（无需登录）与定价 */
 export const RESOURCE_NAV = [
+  { key: 'math', path: '/math-showcase', label: 'nav.math' },
   { key: 'pricing', path: '/pricing', label: 'nav.pricing' },
 ] as const
 
@@ -38,6 +40,7 @@ export function resolveNavActive(pathname: string, active?: NavActive): NavActiv
   if (within('/tools/audio')) return 'audio'
   if (within('/tasks')) return 'tasks'
   if (within('/pricing')) return 'pricing'
+  if (within('/math-showcase')) return 'math'
   if (within('/help')) return 'help'
   if (within('/settings')) return 'settings'
   if (pathname === '/') return 'home'

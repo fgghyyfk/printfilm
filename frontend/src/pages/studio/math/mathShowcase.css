@@ -1,0 +1,449 @@
+/* 小学数学 3D 动画解法案例馆（ms-* 语义样式）：白底 + 墨绿 #145c4b + 护眼天蓝点缀，独立于站点深浅主题 */
+.ms-page {
+  --ms-ink: #0f2f28;
+  --ms-green: #145c4b;
+  --ms-green-soft: #e3f1ec;
+  --ms-sky: #0ea5e9;
+  --ms-sky-soft: #e0f2fe;
+  --ms-amber: #b45309;
+  --ms-amber-soft: #fef3c7;
+  --ms-muted: #5b6f69;
+  --ms-line: #d7e6e1;
+  --ms-card: #ffffff;
+  --ms-radius: 18px;
+  color: var(--ms-ink);
+  background: linear-gradient(180deg, #f2f9f6 0%, #ffffff 280px);
+  border-radius: 24px;
+  padding: 28px clamp(16px, 3vw, 36px) 40px;
+  border: 1px solid var(--ms-line);
+}
+
+/* ---------- Hero ---------- */
+.ms-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px 30px;
+  border-radius: 22px;
+  color: #ecfdf5;
+  background:
+    radial-gradient(circle at 88% 18%, rgb(14 165 233 / 0.35) 0, rgb(14 165 233 / 0) 42%),
+    linear-gradient(135deg, #145c4b 0%, #0f4a3d 58%, #0b3a4a 100%);
+  box-shadow: 0 18px 40px -24px rgb(20 92 75 / 0.75);
+}
+.ms-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #a7f3d0;
+}
+.ms-hero h1 { margin: 10px 0 8px; font-size: clamp(24px, 3vw, 34px); line-height: 1.25; color: #ffffff; }
+.ms-hero p { margin: 0; max-width: 720px; font-size: 15px; line-height: 1.7; color: #d1fae5; }
+.ms-capsules { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.ms-capsules li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.22);
+}
+.ms-capsules b { font-size: 16px; color: #7dd3fc; }
+.ms-hero-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+.ms-hero-cta small { color: #a7f3d0; font-size: 12px; }
+
+/* ---------- 年级切换 + 学段概览 ---------- */
+.ms-grade-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 14px; }
+.ms-grade-tabs button,
+.ms-domain-chips button {
+  border: 1px solid var(--ms-line);
+  background: var(--ms-card);
+  color: var(--ms-ink);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.18s;
+}
+.ms-grade-tabs button em { font-style: normal; margin-left: 4px; color: var(--ms-muted); font-weight: 500; }
+.ms-grade-tabs button:hover,
+.ms-domain-chips button:hover { border-color: var(--ms-green); transform: translateY(-1px); }
+.ms-grade-tabs button.is-active { background: var(--ms-green); border-color: var(--ms-green); color: #ffffff; }
+.ms-grade-tabs button.is-active em { color: #a7f3d0; }
+
+.ms-grade-overview {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, var(--ms-green-soft), var(--ms-sky-soft));
+  border: 1px solid var(--ms-line);
+  animation: ms-fade-in 0.28s ease;
+}
+.ms-grade-overview-head { display: flex; flex-direction: column; gap: 2px; min-width: 200px; }
+.ms-grade-overview-head strong { font-size: 15px; }
+.ms-grade-overview-head small { color: var(--ms-muted); font-size: 12px; }
+.ms-stage-pill {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--ms-sky);
+}
+.ms-focus-map { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; flex: 1; }
+.ms-focus-map li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--ms-line);
+}
+.ms-focus-map li span {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 11px;
+  color: #ffffff;
+  background: var(--ms-green);
+}
+
+/* ---------- 领域筛选 + 搜索 ---------- */
+.ms-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.ms-domain-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ms-domain-chips button { padding: 6px 14px; font-size: 13px; }
+.ms-domain-chips button.is-active { background: var(--ms-sky-soft); border-color: var(--ms-sky); color: #075985; }
+.ms-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 260px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ms-line);
+  background: var(--ms-card);
+  color: var(--ms-muted);
+}
+.ms-search:focus-within { border-color: var(--ms-green); box-shadow: 0 0 0 3px rgb(20 92 75 / 0.12); }
+.ms-search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ms-ink); font-size: 14px; }
+
+/* ---------- 状态与结果行 ---------- */
+.ms-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 48px 16px;
+  border-radius: var(--ms-radius);
+  border: 1px dashed var(--ms-line);
+  color: var(--ms-muted);
+  background: var(--ms-card);
+}
+.ms-state p { margin: 0; }
+.ms-state-error { color: #b91c1c; border-color: #fecaca; background: #fff5f5; }
+.ms-result-line { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 13px; color: var(--ms-muted); }
+.ms-result-line button { border: 0; background: none; color: var(--ms-green); font-weight: 600; cursor: pointer; padding: 0; }
+
+/* ---------- 课程卡片网格 ---------- */
+.ms-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; transition: opacity 0.2s; }
+.ms-grid.is-loading { opacity: 0.55; }
+.ms-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--ms-radius);
+  background: var(--ms-card);
+  border: 1px solid var(--ms-line);
+  box-shadow: 0 10px 28px -22px rgb(15 47 40 / 0.55);
+  transition: transform 0.22s, box-shadow 0.22s;
+  animation: ms-fade-in 0.32s ease both;
+}
+.ms-card:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -22px rgb(15 47 40 / 0.6); }
+.ms-card-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  background: #dfeee9;
+  overflow: hidden;
+}
+.ms-card-cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s; }
+.ms-card:hover .ms-card-cover img { transform: scale(1.04); }
+.ms-card-badges { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+.ms-card-duration {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgb(15 23 42 / 0.72);
+}
+.ms-card-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffffff;
+  background: rgb(20 92 75 / 0.88);
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 0.2s, transform 0.2s;
+}
+.ms-card:hover .ms-card-play,
+.ms-card-cover:focus-visible .ms-card-play { opacity: 1; transform: scale(1); }
+.ms-tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--ms-ink);
+  background: rgb(255 255 255 / 0.92);
+}
+.ms-tag-grade { color: #ffffff; background: var(--ms-green); }
+.ms-tag-domain { color: #075985; background: var(--ms-sky-soft); }
+.ms-card-body { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 4px; flex: 1; }
+.ms-card-title { margin: 0; font-size: 16px; line-height: 1.45; color: var(--ms-ink); }
+.ms-card-tagline { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ms-muted); }
+.ms-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; }
+.ms-chip { padding: 3px 9px; border-radius: 8px; font-size: 12px; color: var(--ms-green); background: var(--ms-green-soft); }
+.ms-card-bases { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; font-size: 12px; color: var(--ms-muted); }
+.ms-card-bases span { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--ms-line); color: var(--ms-ink); }
+.ms-card-bases small { margin-left: auto; }
+.ms-card-actions { display: flex; gap: 8px; padding: 12px 16px 16px; }
+
+/* ---------- 按钮 ---------- */
+.ms-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.18s, color 0.18s, border-color 0.18s;
+}
+.ms-btn-primary { flex: 1; color: #ffffff; background: var(--ms-green); }
+.ms-btn-primary:hover { background: #0f4a3d; }
+.ms-btn-ghost { color: var(--ms-green); background: #ffffff; border-color: var(--ms-line); }
+.ms-btn-ghost:hover { border-color: var(--ms-green); }
+.ms-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--ms-line);
+  background: #ffffff;
+  color: var(--ms-ink);
+  cursor: pointer;
+}
+.ms-icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ms-spin { animation: ms-spin 0.9s linear infinite; }
+
+/* ---------- 播放器弹窗 ---------- */
+.ms-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(6 24 20 / 0.62);
+  backdrop-filter: blur(4px);
+  animation: ms-fade-in 0.2s ease;
+}
+.ms-player {
+  --ms-ink: #0f2f28;
+  --ms-green: #145c4b;
+  --ms-green-soft: #e3f1ec;
+  --ms-sky: #0ea5e9;
+  --ms-sky-soft: #e0f2fe;
+  --ms-muted: #5b6f69;
+  --ms-line: #d7e6e1;
+  display: flex;
+  flex-direction: column;
+  width: min(1240px, 100%);
+  height: min(780px, calc(100vh - 40px));
+  overflow: hidden;
+  border-radius: 22px;
+  color: var(--ms-ink);
+  background: #ffffff;
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.6);
+  animation: ms-pop-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.ms-player-head { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--ms-line); }
+.ms-player-titles { flex: 1; min-width: 0; }
+.ms-player-titles h2 { margin: 4px 0 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-player-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.ms-player-badges .ms-tag:not(.ms-tag-grade):not(.ms-tag-domain) { background: #f1f5f4; }
+.ms-aspect-switch { display: inline-flex; padding: 3px; border-radius: 10px; background: #f1f5f4; }
+.ms-aspect-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ms-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.ms-aspect-switch button.is-active { color: #ffffff; background: var(--ms-green); }
+.ms-player-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; flex: 1; min-height: 0; }
+.ms-player-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #0b1f1b; }
+.ms-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.ms-stage-frame { position: relative; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06); }
+.ms-stage-iframe { position: absolute; top: 0; left: 0; border: 0; display: block; transform-origin: top left; }
+.ms-stage-msg {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: #d1fae5;
+  background: rgb(0 0 0 / 0.5);
+}
+.ms-stage-error { color: #fecaca; }
+.ms-controls { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #0f2a25; color: #d1fae5; }
+.ms-controls .ms-icon-btn { background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.12); color: #ecfdf5; }
+.ms-play-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 0;
+  color: #ffffff;
+  background: var(--ms-sky);
+  cursor: pointer;
+  box-shadow: 0 6px 16px -6px rgb(14 165 233 / 0.8);
+}
+.ms-play-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ms-clock { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 96px; }
+.ms-scene-now { font-size: 12px; color: #a7f3d0; white-space: nowrap; }
+.ms-progress { position: relative; flex: 1; height: 22px; display: flex; align-items: center; }
+.ms-progress::before,
+.ms-progress::after { content: ''; position: absolute; left: 0; height: 6px; border-radius: 999px; pointer-events: none; }
+.ms-progress::before { right: 0; background: rgb(255 255 255 / 0.16); }
+.ms-progress::after { width: var(--ms-progress, 0%); background: linear-gradient(90deg, #34d399, var(--ms-sky)); }
+.ms-progress-tick { position: absolute; z-index: 1; width: 2px; height: 10px; margin-left: -1px; background: rgb(255 255 255 / 0.55); pointer-events: none; }
+.ms-progress input { position: relative; z-index: 2; width: 100%; margin: 0; background: transparent; appearance: none; cursor: pointer; }
+.ms-progress input::-webkit-slider-runnable-track { height: 6px; background: transparent; }
+.ms-progress input::-moz-range-track { height: 6px; background: transparent; }
+.ms-progress input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -4px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 3px rgb(14 165 233 / 0.5); }
+.ms-progress input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #ffffff; }
+
+/* ---------- 播放器右侧学习栏 ---------- */
+.ms-player-side { display: flex; flex-direction: column; gap: 12px; padding: 14px; overflow-y: auto; border-left: 1px solid var(--ms-line); background: #f8fcfb; }
+.ms-player-side h3 { margin: 0; font-size: 14px; }
+.ms-chapter-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ms-chapter {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s;
+}
+.ms-chapter:hover { background: #ffffff; border-color: var(--ms-line); }
+.ms-chapter.is-active { background: #ffffff; border-color: var(--ms-green); box-shadow: 0 6px 16px -12px rgb(20 92 75 / 0.8); }
+.ms-chapter-no { flex-shrink: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; font-size: 12px; font-weight: 800; color: var(--ms-green); background: var(--ms-green-soft); }
+.ms-chapter.is-active .ms-chapter-no { color: #ffffff; background: var(--ms-green); }
+.ms-chapter-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ms-chapter-text strong { font-size: 13px; line-height: 1.4; }
+.ms-chapter-text small { font-size: 11px; color: var(--ms-muted); }
+.ms-study-card { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; background: #ffffff; border: 1px solid var(--ms-line); }
+.ms-points { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+.ms-pitfall,
+.ms-mantra { display: flex; gap: 8px; margin: 0; padding: 9px 10px; border-radius: 10px; font-size: 13px; line-height: 1.6; }
+.ms-pitfall svg,
+.ms-mantra svg { flex-shrink: 0; margin-top: 4px; }
+.ms-pitfall b,
+.ms-mantra b { display: block; font-size: 12px; }
+.ms-pitfall { color: #9a3412; background: #fff7ed; }
+.ms-mantra { color: #075985; background: linear-gradient(90deg, var(--ms-sky-soft), #ecfeff); font-weight: 700; }
+.ms-cta {
+  margin-top: auto;
+  display: block;
+  padding: 11px 14px;
+  text-align: center;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  color: #ffffff;
+  background: linear-gradient(90deg, var(--ms-green), #0f766e);
+}
+.ms-cta:hover { filter: brightness(1.08); }
+
+@keyframes ms-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ms-pop-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes ms-spin { to { transform: rotate(360deg); } }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1100px) {
+  .ms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ms-player-body { grid-template-columns: minmax(0, 1fr) 290px; }
+}
+@media (max-width: 860px) {
+  .ms-hero { flex-direction: column; align-items: flex-start; }
+  .ms-hero-cta { align-items: flex-start; }
+  .ms-player { height: calc(100vh - 24px); }
+  .ms-player-body { grid-template-columns: 1fr; grid-template-rows: minmax(240px, 52%) 1fr; }
+  .ms-player-side { border-left: 0; border-top: 1px solid var(--ms-line); }
+  .ms-scene-now { display: none; }
+}
+@media (max-width: 640px) {
+  .ms-page { padding: 16px 12px 28px; border-radius: 16px; }
+  .ms-hero { padding: 20px; }
+  .ms-grid { grid-template-columns: 1fr; }
+  .ms-search { min-width: 0; width: 100%; }
+  .ms-modal-backdrop { padding: 8px; }
+  .ms-player-head { flex-wrap: wrap; }
+  .ms-clock { min-width: 0; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms-card, .ms-grade-overview, .ms-player, .ms-modal-backdrop { animation: none; }
+}

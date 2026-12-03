@@ -1,4 +1,4 @@
-/** Three.js 科普底座工作台 API 客户端（支持 18 套底座、3 种风格类型、分类、搭配组合、1~6 年级数学课与风格配置）。 */
+/** Three.js 科普底座工作台 API 客户端（支持 18 套底座、3 种风格类型、分类、搭配组合、1~6 年级数学课与 36 集数学案例馆）。 */
 import { API_BASE, createJsonRequester } from './client'
 
 const request = createJsonRequester()
@@ -208,4 +208,108 @@ export function getThreejsTask(taskId: number): Promise<ThreejsRenderTask> {
 /** 查询用户最近的 Three.js 科普渲染记录。 */
 export function listThreejsHistory(limit = 10): Promise<{ items: ThreejsRenderTask[] }> {
   return request<{ items: ThreejsRenderTask[] }>(`/api/threejs/history?limit=${limit}`)
+}
+
+/* ---------- 小学数学 1~6 年级 3D 动画课程案例馆（公开只读） ---------- */
+
+export type MathDomainId = 'number_ops' | 'word_problems' | 'geometry' | 'algebra_ratio'
+
+export interface MathCurriculumGrade {
+  grade: number
+  label: string
+  stage: string
+  subtitle: string
+  focus_points: string[]
+  course_count: number
+}
+
+export interface MathCurriculumDomain {
+  id: MathDomainId
+  label: string
+  desc: string
+  course_count: number
+}
+
+export interface MathCurriculumSummary {
+  id: string
+  grade: number
+  grade_label: string
+  stage: string
+  episode_no: number
+  domain: MathDomainId
+  domain_label: string
+  title: string
+  tagline: string
+  knowledge_points: string[]
+  pitfall: string
+  mantra: string
+  bases_used: ThreejsBaseId[]
+  base_names: string[]
+  primary_base: ThreejsBaseId
+  scene_count: number
+  total_duration: number
+  duration_label: string
+  thumbnail: string
+}
+
+export interface MathCourseChapter {
+  index: number
+  id: string
+  title: string
+  subtitle: string
+  step_label: string
+  base: ThreejsBaseId
+  base_name: string
+  start: number
+  duration: number
+}
+
+export interface MathCurriculumDetail extends MathCurriculumSummary {
+  spec: ThreejsSpec
+  chapters: MathCourseChapter[]
+  studio_url: string
+}
+
+export interface MathCurriculumResponse {
+  grades: MathCurriculumGrade[]
+  domains: MathCurriculumDomain[]
+  bases: Array<{ id: ThreejsBaseId; name: string; thumbnail: string }>
+  stats: {
+    course_count: number
+    grade_count: number
+    base_count: number
+    scene_count: number
+    total_minutes: number
+    min_duration: number
+    max_duration: number
+  }
+  studio_url: string
+  filters: { grade: number | null; domain: string | null; q: string }
+  courses: MathCurriculumSummary[]
+}
+
+/** 获取数学课程案例馆（可按年级、领域、关键词筛选；只含摘要，不含完整 spec）。 */
+export function getMathCurriculum(params: { grade?: number | null; domain?: string | null; q?: string } = {}): Promise<MathCurriculumResponse> {
+  const qs = new URLSearchParams()
+  if (params.grade) qs.set('grade', String(params.grade))
+  if (params.domain) qs.set('domain', params.domain)
+  if (params.q?.trim()) qs.set('q', params.q.trim())
+  const query = qs.toString()
+  return request<MathCurriculumResponse>(`/api/threejs/math-curriculum${query ? `?${query}` : ''}`)
+}
+
+/** 获取单集数学课程完整详情（含可直接播放 / 二创的 spec 与章节大纲）。 */
+export function getMathCourse(courseId: string): Promise<MathCurriculumDetail> {
+  return request<MathCurriculumDetail>(`/api/threejs/math-curriculum/${encodeURIComponent(courseId)}`)
+}
+
+/** Three.js 工作台与数学案例馆 API 聚合对象。 */
+export const threejsApi = {
+  getCatalog: getThreejsCatalog,
+  planSpec: planThreejsSpec,
+  submitRender: submitThreejsRender,
+  getTask: getThreejsTask,
+  listHistory: listThreejsHistory,
+  getMathCurriculum,
+  getMathCourse,
 }

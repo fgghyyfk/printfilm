@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, type VoicePreset } from '../../api'
 import {
+  getMathCourse,
   getThreejsCatalog,
   getThreejsTask,
   listThreejsHistory,
@@ -138,6 +140,29 @@ export default function ThreejsStudioPage() {
       })
     return () => { alive = false }
   }, [])
+
+  /* 从数学案例馆跳转（?math_course=<id>）：目录就绪后载入整集剧本，直达第 2 步实时预览 */
+  const [searchParams] = useSearchParams()
+  const mathCourseId = searchParams.get('math_course') || ''
+  const loadedCourseRef = useRef('')
+  useEffect(() => {
+    if (!mathCourseId || !catalog || loadedCourseRef.current === mathCourseId) return
+    loadedCourseRef.current = mathCourseId
+    let alive = true
+    getMathCourse(mathCourseId)
+      .then((course) => {
+        if (!alive) return
+        loadSpec(course.spec)
+        setActivePresetId('')
+        setNotice(`已载入数学课「${course.grade_label} · ${course.title}」（${course.scene_count} 幕 · ${course.duration_label}），可逐幕改文案或更换底座后导出 MP4。`)
+        setError('')
+        setStep(2)
+      })
+      .catch((cause) => {
+        if (alive) setError(cause instanceof Error ? cause.message : '数学课程载入失败')
+      })
+    return () => { alive = false }
+  }, [mathCourseId, catalog, loadSpec])
 
   /* 轮询进行中的渲染任务，结束后刷新历史 */
   useEffect(() => {

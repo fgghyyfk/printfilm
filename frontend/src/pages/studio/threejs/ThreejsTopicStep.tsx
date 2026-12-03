@@ -4,6 +4,7 @@
  * 「小学数学 1～6 年级动画课程」与「综合科普示例模板」，点击即载入完整剧本直达第 2 步。
  */
 import { GraduationCap, LayoutTemplate, LoaderCircle, Sparkles } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { ThreejsCatalog } from '../../../api/threejs'
 import Button from '../../../components/ui/Button'
 import { SCENE_COUNT_OPTIONS, presetBaseNames, splitPresets } from './threejsStudioModel'
@@ -119,7 +120,10 @@ export default function ThreejsTopicStep({
         <section className="t3-card t3-course-card">
           <div className="t3-card-head">
             <h2><GraduationCap size={17} /> 小学数学 1～6 年级动画课程（同分类多底座）</h2>
-            <span className="t3-muted-line">点击载入整课，直达第 2 步实时播放 3D 解法动画</span>
+            <span className="t3-course-head-side">
+              <span className="t3-muted-line">点击载入整课，直达第 2 步实时播放 3D 解法动画</span>
+              <Link className="t3-course-more" to="/math-showcase">查看 36 集全知识点案例馆 →</Link>
+            </span>
           </div>
           <div className="t3-course-grid">
             {mathCourses.map((p) => {

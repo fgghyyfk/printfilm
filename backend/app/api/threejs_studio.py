@@ -23,6 +23,7 @@ from app.services.threejs_studio import (
     normalize_threejs_spec,
     plan_threejs_spec,
 )
+from app.services.threejs_studio.math_curriculum import get_math_course, get_math_curriculum
 
 router = APIRouter(prefix="/threejs", tags=["threejs"])
 
@@ -100,6 +101,33 @@ async def get_preset(preset_id: str) -> dict[str, Any]:
     if spec is None:
         raise HTTPException(status_code=404, detail="预设剧本不存在")
     return {"id": preset_id, "spec": spec}
+
+
+@router.get(
+    "/math-curriculum",
+    summary="获取小学 1~6 年级数学 3D 动画课程案例馆",
+    description="无需登录，返回年级/领域元数据、全库统计与 36 集课程摘要（不含完整 spec），支持按年级、领域与关键词筛选。",
+)
+async def math_curriculum(
+    grade: int | None = Query(None, ge=1, le=6, description="年级 1~6，留空为全部"),
+    domain: str | None = Query(None, max_length=32, description="知识领域 ID，留空为全部"),
+    q: str | None = Query(None, max_length=60, description="搜索关键词（标题/知识要点/口诀）"),
+) -> dict[str, Any]:
+    """返回案例馆首屏课程摘要列表。"""
+    return get_math_curriculum(grade=grade, domain=domain, q=q)
+
+
+@router.get(
+    "/math-curriculum/{course_id}",
+    summary="获取单集数学 3D 动画课程详情",
+    description="无需登录，返回单集完整 spec（可直接用于 3D 播放器与工作台二创）与章节大纲。",
+)
+async def math_course_detail(course_id: str) -> dict[str, Any]:
+    """按课程 ID 返回单集完整详情。"""
+    course = get_math_course(course_id)
+    if course is None:
+        raise HTTPException(status_code=404, detail="数学课程不存在")
+    return course
 
 
 @router.post(

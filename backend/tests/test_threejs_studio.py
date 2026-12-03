@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from fractions import Fraction
+from pathlib import Path
+
 import pytest
 
 from app.services.tasks.handlers import get_task_handler
+from app.services.threejs_studio.math_curriculum import MATH_COURSES, get_math_course, get_math_curriculum
+from app.services.threejs_studio.math_curriculum.configs import BASE_CONFIG_KEYS
 from app.services.threejs_studio import (
     THREEJS_BASES,
     get_preset_spec,
@@ -303,3 +308,128 @@ def test_plan_request_defaults_allow_empty_bases():
 def test_task_handlers_registered():
     assert get_task_handler("kepu", "threejs_plan") is not None
     assert get_task_handler("kepu", "threejs_render") is not None
+
+
+# ---------- 小学数学 1~6 年级 36 集课程库 ----------
+_STATIC = Path(__file__).resolve().parents[1] / "static" / "threejs-studio"
+_TEXT_LIMITS = {"bubbleText": 12, "formula": 30, "formulaA": 14, "formulaB": 14, "formulaTotal": 26, "totalLabel": 14,
+                "answer": 28, "removeLabel": 18, "resultLabel": 10, "equation": 28, "afterRemoveText": 28,
+                "removeText": 28, "divideText": 28, "resultText": 28}
+
+
+def _check_math_config(base: str, cfg: dict) -> None:
+    """按 bases/math_*.js 的解析规则核对 config：字段名、取值区间、文字长度与基本算术自洽。"""
+    assert set(cfg) - {"mascot"} <= BASE_CONFIG_KEYS[base], (base, sorted(cfg))
+    assert cfg["mascot"] == {"enabled": False, "mode": "none"}
+    for key, limit in _TEXT_LIMITS.items():
+        if key in cfg:
+            assert isinstance(cfg[key], str) and 0 < len(cfg[key]) <= limit, (key, cfg[key])
+    if base == "math_tenframe":
+        if cfg["mode"] == "make_ten":
+            assert 0 <= cfg["left"] <= 10 and 0 <= cfg["right"] <= 10
+            assert cfg["left"] + cfg["moveCount"] == 10 and cfg["moveCount"] <= cfg["right"]
+        else:
+            assert cfg["mode"] == "break_ten" and cfg["left"] == 10
+            assert 0 <= cfg["right"] < cfg["moveCount"] <= 10
+    elif base == "math_array_grid":
+        assert 1 <= cfg["rows"] <= 10 and 1 <= cfg["cols"] <= 12
+        assert cfg["splitCol"] == 0 or 1 <= cfg["splitCol"] <= cfg["cols"] - 1
+    elif base == "math_bar_model":
+        assert 1 <= len(cfg["bars"]) <= 4
+        for b in cfg["bars"]:
+            assert 0 < len(b["label"]) <= 6 and 1 <= len(b["segments"]) <= 12
+            for s in b["segments"]:
+                assert s["value"] > 0 and s["kind"] in {"part", "unit", "extra", "blank"} and len(s["label"]) <= 8
+    elif base == "math_fraction_pie":
+        fr = [cfg["left"], cfg["right"]]
+        assert all(1 <= f["den"] <= 12 and 0 <= f["num"] <= f["den"] for f in fr)
+        cd = cfg["commonDen"]
+        assert cd <= 24 and all(cd % f["den"] == 0 for f in fr) and cfg["op"] in {"add", "sub"}
+        a, b = (Fraction(f["num"], f["den"]) for f in fr)
+        result = a + b if cfg["op"] == "add" else a - b
+        assert 0 <= result <= 1 and "=" not in cfg["resultLabel"]
+        assert all(Fraction(p.strip()) == result for p in cfg["resultLabel"].split("=") if p.strip())
+    elif base == "math_geometry_net":
+        dims = ("base", "height") if cfg["mode"] == "parallelogram_cut" else ("length", "width", "boxHeight")
+        assert cfg["mode"] in {"parallelogram_cut", "box_unfold"}
+        assert all(0.5 <= cfg[k] <= 30 for k in dims)
+    elif base == "math_balance_scale":
+        assert 1 <= cfg["leftX"] <= 6 and 0 <= cfg["leftUnits"] <= 30 and 0 <= cfg["rightUnits"] <= 30
+        assert 0 <= cfg["removeUnits"] <= min(cfg["leftUnits"], cfg["rightUnits"])
+        assert cfg["rightUnits"] > cfg["leftUnits"] and len(cfg["variable"]) <= 2 and len(cfg["unitLabel"]) <= 4
+
+
+def test_math_curriculum_has_36_courses_over_six_grades():
+    data = get_math_curriculum()
+    assert data["stats"]["course_count"] == 36 and data["stats"]["base_count"] == 6
+    assert [g["grade"] for g in data["grades"]] == [1, 2, 3, 4, 5, 6]
+    assert [g["label"] for g in data["grades"]] == GRADES
+    assert all(g["course_count"] == 6 for g in data["grades"])
+    assert {d["id"] for d in data["domains"]} == {"number_ops", "word_problems", "geometry", "algebra_ratio"}
+    assert sum(d["course_count"] for d in data["domains"]) == 36
+    assert data["studio_url"] == "/static/threejs-studio/studio.html"
+    assert all("spec" not in c for c in data["courses"])
+    ids = [c["id"] for c in MATH_COURSES]
+    assert len(ids) == len(set(ids)) == 36
+    for grade in range(1, 7):
+        rows = [c for c in MATH_COURSES if c["grade"] == grade]
+        assert [c["episode_no"] for c in rows] == [1, 2, 3, 4, 5, 6]
+        assert all(c["id"].startswith(f"g{grade}_0{c['episode_no']}_") for c in rows)
+
+
+def test_math_courses_are_three_to_five_minutes_with_multi_bases():
+    for c in MATH_COURSES:
+        scenes = c["spec"]["scenes"]
+        assert 6 <= len(scenes) == c["scene_count"] <= 7, c["id"]
+        assert 180 <= c["total_duration"] <= 300, c["id"]
+        assert c["total_duration"] == pytest.approx(sum(s["duration"] for s in scenes))
+        assert all(28 <= s["duration"] <= 38 for s in scenes), c["id"]
+        assert set(c["bases_used"]) <= MATH_IDS and len(c["bases_used"]) >= 2, c["id"]
+        assert c["bases_used"] == list(dict.fromkeys(s["base"] for s in scenes))
+        assert (_STATIC / "thumbnails" / f"{c['primary_base']}.jpg").is_file()
+        assert c["thumbnail"] == f"/static/threejs-studio/thumbnails/{c['primary_base']}.jpg"
+        assert 3 <= len(c["knowledge_points"]) <= 4 and c["pitfall"] and c["mantra"] and c["tagline"]
+        assert c["duration_label"].endswith("秒") and c["duration_label"][0] in "345"
+
+
+def test_math_course_scenes_have_timed_subtitles_and_valid_configs():
+    for c in MATH_COURSES:
+        for sc in c["spec"]["scenes"]:
+            assert sc["theme"] in MATH_THEME_IDS and sc["kpis"], sc["id"]
+            subs = sc["subtitles"]
+            assert 4 <= len(subs) <= 6, sc["id"]
+            assert all("[[" in s["text"] and "]]" in s["text"] for s in subs), sc["id"]
+            assert subs[0]["start"] >= 0 and subs[-1]["end"] <= sc["duration"]
+            for prev, cur in zip(subs, subs[1:]):
+                assert prev["start"] < prev["end"] == pytest.approx(cur["start"], abs=0.02)
+            _check_math_config(sc["base"], sc["config"])
+
+
+def test_math_course_spec_survives_normalize_without_truncation():
+    for c in MATH_COURSES:
+        spec = normalize_threejs_spec(c["spec"], aspect="16:9", mascot_mode="none")
+        assert [s["duration"] for s in spec["scenes"]] == [s["duration"] for s in c["spec"]["scenes"]]
+        assert spec["total_duration"] == pytest.approx(c["total_duration"])
+
+
+@pytest.mark.asyncio
+async def test_math_curriculum_api_filters_and_detail():
+    from fastapi import HTTPException
+
+    from app.api.threejs_studio import math_course_detail, math_curriculum
+
+    g3 = await math_curriculum(grade=3, domain=None, q=None)
+    assert len(g3["courses"]) == 6 and all(c["grade"] == 3 for c in g3["courses"])
+    geo = await math_curriculum(grade=None, domain="geometry", q=None)
+    assert geo["courses"] and all(c["domain"] == "geometry" for c in geo["courses"])
+    hit = await math_curriculum(grade=None, domain=None, q="鸡兔同笼")
+    assert "g4_06_chicken_rabbit" in [c["id"] for c in hit["courses"]]
+    assert (await math_curriculum(grade=None, domain=None, q="不存在的关键词zzz"))["courses"] == []
+    detail = await math_course_detail("g1_01_make10")
+    assert detail["spec"]["scenes"] and len(detail["chapters"]) == detail["scene_count"]
+    assert detail["chapters"][-1]["start"] + detail["chapters"][-1]["duration"] == pytest.approx(detail["total_duration"])
+    detail["spec"]["scenes"].clear()
+    assert get_math_course("g1_01_make10")["spec"]["scenes"]
+    with pytest.raises(HTTPException) as exc:
+        await math_course_detail("not_exist")
+    assert exc.value.status_code == 404

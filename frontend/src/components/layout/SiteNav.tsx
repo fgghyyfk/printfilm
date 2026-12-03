@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ChevronRight, CircleHelp, Clapperboard, CreditCard, House, Mic,
+  Calculator, ChevronRight, CircleHelp, Clapperboard, CreditCard, House, Mic,
   Menu, Plus, ShoppingBag, Store,
   Video, Workflow, X,
 } from 'lucide-react'
@@ -32,6 +32,7 @@ const NAV_ICONS = {
   canvas: Workflow,
   kepu: Video,
   image: ShoppingBag,
+  math: Calculator,
   pricing: CreditCard,
 }
 

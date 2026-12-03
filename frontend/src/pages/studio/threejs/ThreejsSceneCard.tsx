@@ -9,7 +9,7 @@ import {
   type ThreejsKpiItem,
   type ThreejsSceneSpec,
 } from '../../../api/threejs'
-import { subtitlesToText, textToSubtitles } from './threejsStudioModel'
+import { SCENE_MAX_DURATION, SCENE_MIN_DURATION, subtitlesToText, textToSubtitles } from './threejsStudioModel'
 
 interface Props {
   scene: ThreejsSceneSpec
@@ -108,12 +108,12 @@ export default function ThreejsSceneCard({
             <span>时长（秒）</span>
             <input
               type="number"
-              min={3}
-              max={20}
+              min={SCENE_MIN_DURATION}
+              max={SCENE_MAX_DURATION}
               step="0.5"
               value={scene.duration}
               onChange={(e) => onChange({ duration: toNumber(e.target.value) })}
-              onBlur={() => onChange({ duration: Math.max(3, Math.min(20, scene.duration || 6)) })}
+              onBlur={() => onChange({ duration: Math.max(SCENE_MIN_DURATION, Math.min(SCENE_MAX_DURATION, scene.duration || 6)) })}
             />
           </label>
         </div>

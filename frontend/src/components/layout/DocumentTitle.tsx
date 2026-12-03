@@ -15,6 +15,7 @@ const TITLE_KEYS: Partial<Record<NavActive, string>> = {
   audio: 'nav.audio',
   assets: 'nav.myAssets',
   pricing: 'nav.pricing',
+  math: 'nav.math',
   team: 'nav.team',
   tasks: 'nav.tasks',
   help: 'nav.helpCenter',

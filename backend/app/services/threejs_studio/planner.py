@@ -68,6 +68,8 @@ _SYSTEM_PROMPT = """你是「映创」3D 科普短视频总导演，擅长把任
 
 _MIN_SCENES = 1
 _MAX_SCENES = 8
+# 单幕时长上限（秒）：数学课程每幕 28~38 秒逐句讲解，前端 buildEffectiveSpec 需保持一致
+SCENE_MAX_DURATION = 60.0
 
 # 选题关键词 → 推荐跨底座组合（按命中关键词数选最匹配的一组，均未命中时用科技硬核流）
 _COMBO_KEYWORDS: dict[str, tuple[str, ...]] = {
@@ -231,7 +233,7 @@ def normalize_threejs_spec(
         theme = str(sc.get("theme") or root_theme)
         if theme not in THREEJS_THEME_IDS:
             theme = root_theme
-        dur = max(3.0, min(20.0, float(sc.get("duration") or 6.0)))
+        dur = max(3.0, min(SCENE_MAX_DURATION, float(sc.get("duration") or 6.0)))
         start = float(sc["start"]) if sc.get("start") is not None else cursor
         cursor = start + dur
 

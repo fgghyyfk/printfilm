@@ -33,6 +33,10 @@ export const BASE_SHORT_NAMES: Record<ThreejsBaseId, string> = {
   math_balance_scale: '天平方程',
 }
 
+/** 单幕时长区间（秒）：上限与后端 planner.SCENE_MAX_DURATION 一致，数学课程每幕 28~38 秒 */
+export const SCENE_MIN_DURATION = 3
+export const SCENE_MAX_DURATION = 60
+
 /** 小学数学课程预设分组 ID */
 export const MATH_PRESET_GROUP = 'math_edu'
 
@@ -222,7 +226,7 @@ export function buildMascotConfig(mode: ThreejsMascotMode, imageUrl: string): Re
 /**
  * 拼装用于预览与提交渲染的最终剧本。
  * @param theme THEME_AUTO 时各幕保留自身配色，否则整片统一为该主题
- * @returns 带画幅/帧率/吉祥物、时长夹到 3~20 秒、已剔除空字幕行的新剧本
+ * @returns 带画幅/帧率/吉祥物、时长夹到 3~60 秒、已剔除空字幕行的新剧本
  */
 export function buildEffectiveSpec(
   spec: ThreejsSpec,
@@ -238,7 +242,7 @@ export function buildEffectiveSpec(
     scenes: spec.scenes.map((sc) => ({
       ...sc,
       theme: unified ? opts.theme : sc.theme,
-      duration: Math.max(3, Math.min(20, sc.duration || 6)),
+      duration: Math.max(SCENE_MIN_DURATION, Math.min(SCENE_MAX_DURATION, sc.duration || 6)),
       subtitles: (sc.subtitles || []).filter((s) => s.text.trim()),
       config: { ...sc.config, mascot },
     })),

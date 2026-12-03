@@ -69,6 +69,7 @@ export const enShell = {
     balanceBilling: 'Balance & billing',
     assets: 'Assets',
     pricing: 'Pricing',
+    math: 'Math Cases',
     help: 'Help',
     helpCenter: 'Help center',
     kaikou: 'Avatar',

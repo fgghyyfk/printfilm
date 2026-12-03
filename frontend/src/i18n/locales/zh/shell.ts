@@ -68,6 +68,7 @@ export const zhShell = {
     balanceBilling: '余额与账单',
     assets: '资产',
     pricing: '定价',
+    math: '数学案例',
     help: '帮助',
     helpCenter: '帮助中心',
     kaikou: '数字人口播',
