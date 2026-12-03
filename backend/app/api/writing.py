@@ -11,9 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.deps import get_current_user
 from app.models import User
+from app.services.billing import record_llm_chat_line, run_billed_ephemeral
 from app.services.billing.http import http_exception_for_value_error
-from app.services.drama.billing_util import record_llm_chat_line
-from app.services.tasks.ephemeral import run_billed_ephemeral
 from app.services.writing_guard import lint_ai_flavor, normalize_writing_mode, polish_script_text
 
 router = APIRouter(prefix="/writing", tags=["writing"])
