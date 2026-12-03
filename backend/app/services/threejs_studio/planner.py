@@ -28,7 +28,7 @@ _STYLE_GUIDES: dict[str, str] = {
 
 _SYSTEM_PROMPT = """你是「映创」3D 科普短视频总导演，擅长把任意科普选题或口播文案拆解成 Three.js 科普底座可直接渲染的严格 JSON 剧本。
 
-可用 26 套底座（scene.base 只能取以下 26 个值之一）。1~8 为「科技信息流」，9~12 为「卡通微缩风」，13~18 为「小学数学动画解法」，19~22 为「理化生科学实验」，23~26 为「商业财经增长」：
+可用 27 套底座（scene.base 只能取以下 27 个值之一）。1~8 与 27 为「科技信息流 / Blender 精模」，9~12 为「卡通微缩风」，13~18 为「小学数学动画解法」，19~22 为「理化生科学实验」，23~26 为「商业财经增长」：
 1. "knowledge_charts"：3D 柱图/折线图。config: {"chartType":"combo"|"bar"|"line","bars":[{"label":"短签","value":数,"suffix":"%","highlight":bool}],"line":{"color":"#f59e0b","suffix":"%","points":[{"label":"短签","value":数}]}}
 2. "stage_pk"：数据能量柱 PK 舞台。config: {"contenders":[{"name":"名","tag":"英文签","score":1-100,"unit":"分","color":"#ff2e63","winner":bool,"perks":["点1","点2","点3"]}],"interstitials":[{"start":2.4,"end":3.2,"kicker":"结论","bigText":"8字大字","subText":"副标","accent":"#ffe600"}]}
 3. "exploded_anatomy"：3D 爆炸视图拆解。config: {"preset":"skincare_layer"|"chip_module"|"capsule_core","layers":[{"title":"层名","value":"指标","desc":"一句说明","color":"#22d3ee"}]}
@@ -55,6 +55,7 @@ _SYSTEM_PROMPT = """你是「映创」3D 科普短视频总导演，擅长把任
 24. "biz_compound_tower"：3D 复利阶梯与资产雪球。config: {"rateLabel":"年化 15%","steps":[{"year":"第1年","value":10,"unit":"万","highlight":false}]} (4~7项)
 25. "biz_radar_matrix"：3D 多维能力雷达台。config: {"axes":["性能","续航","价格","生态","外观","售后"],"seriesA":{"name":"方案A","color":"#22d3ee","values":[95,92,84,96,90,94]},"seriesB":{"name":"方案B","color":"#f97316","values":[68,62,75,58,66,60]}}
 26. "biz_supply_hub"：3D 商业闭环与分层架构。config: {"headline":"四层增长飞轮","layers":[{"title":"层名","metric":"核心词","desc":"说明","color":"#38bdf8"}]} (3~4项)
+27. "glb_showcase"：Blender 精模 / .glb 在线 3D 展台。config: {"modelUrl":"/static/threejs-studio/models/brass_orrery_astrolabe.glb","modelName":"模型名","animationMode":"turntable"|"explode"|"floating_scan"|"hero_orbit","annotations":[{"title":"亮点","metric":"指标","desc":"说明","color":"#facc15"}]}
 
 可用 theme：cyber_lab | emerald_bio | neon_pk | warm_studio | clean_light | pastel_sky | candy_clay | sunny_meadow | math_notebook | math_chalkboard | science_obsidian（理化生推荐）| finance_gold（商业财经推荐）。
 同一条视频尽量不要混搭不同风格类型的底座；卡通底座请搭配卡通主题，数学底座请搭配数学主题。

@@ -27,6 +27,7 @@ BLENDER_BIN = os.environ.get(
     "BLENDER_BIN", r"C:\opt\blender\blender-4.5.17-windows-x64\blender.exe"
 )
 RENDER_SCRIPT = Path(__file__).resolve().parent / "render_scene.py"
+EXPORT_GLB_SCRIPT = Path(__file__).resolve().parent / "export_glb.py"
 JOBS_ROOT = Path(os.environ.get("BLENDER_JOBS_ROOT", str(Path(__file__).resolve().parent / "jobs")))
 MAX_SCENE_WORKERS = max(1, int(os.environ.get("BLENDER_SCENE_WORKERS", "4")))
 JOB_TTL_SECONDS = 6 * 3600
@@ -273,6 +274,9 @@ class BlenderHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = self.path.split("?", 1)[0].rstrip("/")
+        if path == "/convert-blend":
+            self._handle_convert_blend()
+            return
         if path != "/jobs":
             self._send_json(HTTPStatus.NOT_FOUND, {"detail": "未知路径"})
             return
@@ -313,6 +317,37 @@ class BlenderHandler(BaseHTTPRequestHandler):
             HTTPStatus.ACCEPTED,
             {"job_id": job_id, "status": "queued", "scene_count": len(scenes)},
         )
+
+    def _handle_convert_blend(self) -> None:
+        """接收 .blend 原始字节流，调用 Blender 4.5 转换为 Three.js 可用的标准 PBR .glb。"""
+        length = int(self.headers.get("Content-Length") or "0")
+        if length <= 0 or length > 50 * 1024 * 1024:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"detail": ".blend 文件为空或超过 50MB 上限"})
+            return
+        work = JOBS_ROOT / f"conv_{uuid.uuid4().hex[:10]}"
+        work.mkdir(parents=True, exist_ok=True)
+        src_blend = work / "input.blend"
+        out_glb = work / "output.glb"
+        try:
+            src_blend.write_bytes(self.rfile.read(length))
+            proc = subprocess.run(
+                [BLENDER_BIN, "-b", str(src_blend), "--python", str(EXPORT_GLB_SCRIPT), "--", "--out", str(out_glb)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="ignore",
+                timeout=90,
+            )
+            if proc.returncode != 0 or not out_glb.exists():
+                tail = (proc.stdout or "").strip()[-400:]
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"detail": f"Blender 转换 GLB 失败：{tail}"})
+                return
+            self._send_file(out_glb, "model/gltf-binary")
+        except subprocess.TimeoutExpired:
+            self._send_json(HTTPStatus.GATEWAY_TIMEOUT, {"detail": "Blender 转换超时（>90s），请精简模型面数后重试"})
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
 
 
 def main() -> None:

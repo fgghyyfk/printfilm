@@ -160,7 +160,7 @@ export default function ThreejsTopicStep({
 
       <section className="t3-card">
         <div className="t3-card-head">
-          <h2><LayoutTemplate size={17} /> 多场景示例模板（26 套 3D 底座）</h2>
+          <h2><LayoutTemplate size={17} /> 多场景示例模板（27 套 3D 底座）</h2>
           <div className="t3-seg-tabs" role="tablist" aria-label="场景模板分类">
             {([
               ['all', '全部'],

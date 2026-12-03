@@ -5,7 +5,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from pathlib import Path
+from uuid import uuid4
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +30,13 @@ from app.services.threejs_studio.billing import (
     estimate_threejs_render_quote,
     threejs_rate_fen_per_sec,
 )
-from app.services.threejs_studio.blender_client import check_blender_health, get_blender_renderer_url
+from app.services.threejs_studio.blender_client import (
+    check_blender_health,
+    convert_blend_to_glb,
+    get_blender_renderer_url,
+)
+from app.services.threejs_studio.catalog_expanded import OFFICIAL_GLB_MODELS
+from app.services import storage
 from app.services.threejs_studio.math_curriculum import (
     ensure_scene_audio,
     get_course_audio_manifest,
@@ -392,3 +400,82 @@ async def list_render_history(
         )
     ).scalars().all()
     return {"items": [_serialize_threejs_task(row) for row in rows]}
+
+
+_MAX_GLB_UPLOAD_BYTES = 30 * 1024 * 1024
+
+
+def _user_models_dir(user_id: int) -> Path:
+    d = storage.GENERATED_ROOT / "threejs_models" / f"u{int(user_id)}"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+@router.get(
+    "/models",
+    summary="获取 Blender 精模 .glb 模型库",
+    description="返回平台官方 Blender 4.5 精雕导出的 .glb 资产；已登录时一并返回当前用户上传/转换的个人模型。",
+)
+async def list_glb_models(user: User | None = Depends(get_optional_user)) -> dict[str, Any]:
+    """列出官方与个人 .glb 3D 模型资产。"""
+    mine: list[dict[str, Any]] = []
+    if user is not None:
+        udir = storage.GENERATED_ROOT / "threejs_models" / f"u{int(user.id)}"
+        if udir.exists():
+            for f in sorted(udir.glob("*.glb"), key=lambda p: p.stat().st_mtime, reverse=True)[:30]:
+                mine.append({
+                    "id": f.stem,
+                    "name": f.stem.split("_", 1)[1] if "_" in f.stem else f.stem,
+                    "category": "我的上传",
+                    "desc": f"个人 3D 模型（{round(f.stat().st_size / 1024)} KB）",
+                    "url": f"/static/generated/threejs_models/u{int(user.id)}/{f.name}",
+                    "default_animation": "turntable",
+                    "is_custom": True,
+                })
+    return {"official": OFFICIAL_GLB_MODELS, "custom": mine}
+
+
+@router.post(
+    "/models/upload",
+    summary="上传 .glb 或在线将 Blender .blend 转为 Three.js .glb",
+    description="需要登录；支持直接上传 .glb（即时可用），或上传 Blender 源文件 .blend（自动发往 10.10.1.84 Blender 4.5 转为网页 .glb）。单文件上限 30MB。",
+)
+async def upload_glb_or_blend(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """接收用户 .glb 或 .blend 文件并落盘为可直接在线预览的 .glb 地址。"""
+    filename = (file.filename or "model.glb").strip()
+    ext = Path(filename).suffix.lower()
+    if ext not in {".glb", ".blend"}:
+        raise HTTPException(status_code=400, detail="仅支持上传 .glb 模型或 Blender .blend 工程文件")
+
+    raw = await file.read()
+    if not raw or len(raw) > _MAX_GLB_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="文件为空或超过 30MB 上限")
+
+    converted = False
+    if ext == ".blend":
+        try:
+            glb_bytes = await convert_blend_to_glb(raw)
+            converted = True
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+    else:
+        if raw[:4] != b"glTF":
+            raise HTTPException(status_code=400, detail="无效的 .glb 文件头，请确认从 Blender 导出为 glTF Binary (.glb)")
+        glb_bytes = raw
+
+    safe_stem = "".join(ch for ch in Path(filename).stem if ch.isalnum() or ch in ("-", "_", "\u4e00" <= ch <= "\u9fff"))[:32] or "model"
+    # 安全文件名只保留 ASCII 字母数字与下划线，展示名保留原文件名
+    ascii_stem = "".join(ch for ch in Path(filename).stem if ch.isascii() and (ch.isalnum() or ch in ("-", "_")))[:28] or "model"
+    out_name = f"{uuid4().hex[:8]}_{ascii_stem}.glb"
+    out_path = _user_models_dir(user.id) / out_name
+    out_path.write_bytes(glb_bytes)
+    return {
+        "id": out_path.stem,
+        "name": Path(filename).stem[:32] or safe_stem,
+        "url": f"/static/generated/threejs_models/u{int(user.id)}/{out_name}",
+        "size": len(glb_bytes),
+        "converted_from_blend": converted,
+    }

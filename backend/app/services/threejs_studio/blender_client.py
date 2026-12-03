@@ -60,6 +60,26 @@ async def check_blender_health(*, force: bool = False) -> dict[str, Any]:
     return dict(info)
 
 
+async def convert_blend_to_glb(blend_bytes: bytes) -> bytes:
+    """将用户上传的 .blend 工程发往 10.10.1.84 Blender 4.5 节点，在线转换为 Three.js 可用的 .glb。"""
+    base_url = get_blender_renderer_url()
+    if not base_url:
+        raise RuntimeError("未配置 Blender GPU 节点，暂无法在线转换 .blend 文件，请直接上传 .glb")
+    async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=100.0, write=60.0, pool=10.0)) as client:
+        resp = await client.post(
+            f"{base_url}/convert-blend",
+            content=blend_bytes,
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        if resp.status_code != 200:
+            try:
+                detail = resp.json().get("detail") or resp.text[:200]
+            except Exception:
+                detail = resp.text[:200]
+            raise RuntimeError(f"Blender 在线转换 .glb 失败：{detail}")
+        return resp.content
+
+
 def _ass_timestamp(sec: float) -> str:
     """将秒数转为 ASS 时间码 H:MM:SS.cs。"""
     s = max(0.0, float(sec))

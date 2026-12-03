@@ -19,6 +19,7 @@ from app.services.threejs_studio.catalog_expanded import (
     EXPANDED_COMBOS,
     EXPANDED_PRESETS,
     EXPANDED_THEMES,
+    OFFICIAL_GLB_MODELS,
     SCIENCE_STYLE_GROUP,
 )
 from app.services.threejs_studio.catalog_math import (
@@ -406,6 +407,7 @@ def get_threejs_catalog() -> dict[str, Any]:
         "themes": copy.deepcopy(THREEJS_THEMES),
         "mascot_modes": copy.deepcopy(THREEJS_MASCOT_MODES),
         "presets": copy.deepcopy(PRESET_SPECS),
+        "glb_models": copy.deepcopy(OFFICIAL_GLB_MODELS),
         "studio_url": "/static/threejs-studio/studio.html",
     }
 

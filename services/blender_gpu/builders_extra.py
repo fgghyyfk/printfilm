@@ -280,6 +280,37 @@ def build_biz_supply_hub(cfg: dict, pal: dict, font, total_frames: int):
     add_floating_banner(str(cfg.get("headline") or "商业分层闭环"), (0.2, top_z + 0.85), hi_mat, font, total_frames)
 
 
+def build_glb_showcase(cfg: dict, pal: dict, font, total_frames: int):
+    """Blender GPU 侧反向渲染 glb_showcase：直接加载官方/远程 .glb 并绕展台 360° 精渲。"""
+    import os
+    from pathlib import Path
+
+    ped_mat = make_pbr_mat("GlbPedestal", "#0f172a", roughness=0.2, metallic=0.75, coat=0.8, sss=0.0)
+    create_cyl("Pedestal", 1.75, 0.24, (0, 0, 0.12), ped_mat, verts=64, bevel=0.04)
+    model_url = str(cfg.get("modelUrl") or "")
+    fname = Path(model_url).name if model_url else "brass_orrery_astrolabe.glb"
+    local_official = Path(r"C:\opt\blender-service\official_glbs") / fname
+
+    piv = bpy.data.objects.new("GlbPivot", None)
+    bpy.context.scene.collection.objects.link(piv)
+    piv.location = (0, 0, 0.26)
+
+    if local_official.exists():
+        before = set(bpy.context.scene.objects)
+        bpy.ops.import_scene.gltf(filepath=str(local_official))
+        for obj in set(bpy.context.scene.objects) - before:
+            if obj.parent is None:
+                obj.parent = piv
+    else:
+        gold = make_pbr_mat("FallbackGold", "#eab308", roughness=0.2, metallic=0.92, coat=0.5)
+        create_sphere("FallbackOrb", 0.72, (0, 0, 1.1), gold, parent=piv)
+
+    key_rot(piv, 1, (0, 0, 0))
+    key_rot(piv, max(2, total_frames), (0, 0, math.radians(240)))
+    hi_mat = make_pbr_mat("GlbBanner", "#fde047", roughness=0.2, emission=0.55)
+    add_floating_banner(str(cfg.get("modelName") or "BLENDER GLB"), (0.2, 3.1), hi_mat, font, total_frames)
+
+
 EXTRA_BUILDERS = {
     "sci_circuit_lab": build_sci_circuit_lab,
     "sci_solar_orrery": build_sci_solar_orrery,
@@ -289,4 +320,5 @@ EXTRA_BUILDERS = {
     "biz_compound_tower": build_biz_compound_tower,
     "biz_radar_matrix": build_biz_radar_matrix,
     "biz_supply_hub": build_biz_supply_hub,
+    "glb_showcase": build_glb_showcase,
 }

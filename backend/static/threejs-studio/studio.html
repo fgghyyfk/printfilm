@@ -200,6 +200,7 @@
     import { createBizCompoundTowerBase } from './bases/biz_compound_tower.js';
     import { createBizRadarMatrixBase } from './bases/biz_radar_matrix.js';
     import { createBizSupplyHubBase } from './bases/biz_supply_hub.js';
+    import { createGlbShowcaseBase } from './bases/glb_showcase.js';
 
     const params = new URLSearchParams(window.location.search);
     const specUrl = params.get('spec') || '';
@@ -238,6 +239,7 @@
       biz_compound_tower: createBizCompoundTowerBase,
       biz_radar_matrix: createBizRadarMatrixBase,
       biz_supply_hub: createBizSupplyHubBase,
+      glb_showcase: createGlbShowcaseBase,
     };
 
     let orchestrator = new StudioOrchestrator(engine, hud, baseRegistry);

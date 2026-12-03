@@ -39,6 +39,7 @@ export const BASE_SHORT_NAMES: Record<ThreejsBaseId, string> = {
   biz_compound_tower: '复利雪球',
   biz_radar_matrix: '能力雷达',
   biz_supply_hub: '商业架构',
+  glb_showcase: 'Blender 精模',
 }
 
 /** 单幕时长区间（秒）：上限与后端 planner.SCENE_MAX_DURATION 一致，数学课程每幕 28~38 秒 */

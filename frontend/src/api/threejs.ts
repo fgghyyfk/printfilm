@@ -30,8 +30,20 @@ export type ThreejsBaseId =
   | 'biz_compound_tower'
   | 'biz_radar_matrix'
   | 'biz_supply_hub'
+  | 'glb_showcase'
 
 export type ThreejsMascotMode = 'none' | '2d_sprite' | 'procedural'
+
+export interface ThreejsGlbModel {
+  id: string
+  name: string
+  category: string
+  desc: string
+  url: string
+  default_animation?: 'turntable' | 'explode' | 'floating_scan' | 'hero_orbit'
+  default_theme?: string
+  is_custom?: boolean
+}
 
 /** 渲染引擎档位：threejs 标准版（WebGL） / blender 电影级精渲（RTX 3090 EEVEE Next） */
 export type ThreejsRenderEngine = 'threejs' | 'blender'
@@ -157,6 +169,7 @@ export interface ThreejsCatalog {
   themes: ThreejsThemeMeta[]
   mascot_modes: ThreejsMascotModeMeta[]
   presets: ThreejsPresetItem[]
+  glb_models?: ThreejsGlbModel[]
   studio_url: string
   /** 双档位渲染引擎目录与在线状态 */
   render_engines?: ThreejsRenderEngineMeta[]
@@ -276,6 +289,34 @@ export function getThreejsTask(taskId: number): Promise<ThreejsRenderTask> {
 /** 查询用户最近的 Three.js 科普渲染记录。 */
 export function listThreejsHistory(limit = 10): Promise<{ items: ThreejsRenderTask[] }> {
   return request<{ items: ThreejsRenderTask[] }>(`/api/threejs/history?limit=${limit}`)
+}
+
+/** 查询官方 Blender 精模 .glb 与当前用户个人上传模型库。 */
+export function listGlbModels(): Promise<{ official: ThreejsGlbModel[]; custom: ThreejsGlbModel[] }> {
+  return request<{ official: ThreejsGlbModel[]; custom: ThreejsGlbModel[] }>('/api/threejs/models')
+}
+
+/** 上传自定义 .glb 或 Blender .blend（服务端自动用 Blender 4.5 转为网页 .glb）。 */
+export async function uploadGlbOrBlend(file: File): Promise<{
+  id: string
+  name: string
+  url: string
+  size: number
+  converted_from_blend: boolean
+}> {
+  const form = new FormData()
+  form.append('file', file)
+  const token = localStorage.getItem('token')
+  const resp = await fetch(`${API_BASE}/api/threejs/models/upload`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  })
+  const data = await resp.json().catch(() => ({}))
+  if (!resp.ok) {
+    throw new Error(String((data as { detail?: string }).detail || '上传或转换模型失败'))
+  }
+  return data
 }
 
 /* ---------- 小学数学 1~6 年级 3D 动画课程案例馆（公开只读） ---------- */

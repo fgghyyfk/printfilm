@@ -23,6 +23,46 @@ EXPANDED_THEMES: list[dict[str, str]] = [
     {"id": "finance_gold", "name": "财经黑金", "primary": "#facc15", "secondary": "#10b981"},
 ]
 
+# 官方 Blender 4.5 精雕并导出的多部件 PBR .glb 资产库（浏览器 Three.js 60fps 实时驱动 + 一键爆炸拆解）
+OFFICIAL_GLB_MODELS: list[dict[str, Any]] = [
+    {
+        "id": "brass_orrery_astrolabe",
+        "name": "精密黄铜浑天仪",
+        "category": "文化 / 天文",
+        "desc": "胡桃木底座 + 三层黄铜子午黄道环 + 发光恒星核（8 个可拆部件）",
+        "url": "/static/threejs-studio/models/brass_orrery_astrolabe.glb",
+        "default_animation": "turntable",
+        "default_theme": "finance_gold",
+    },
+    {
+        "id": "luxury_serum_bottle",
+        "name": "奢华琥珀玻璃精华瓶",
+        "category": "美妆 / 电商带货",
+        "desc": "高透琥珀瓶身 + 鎏金颈环 + 内胆精华 + 玻璃滴管（9 个可拆部件，支持爆炸拆解）",
+        "url": "/static/threejs-studio/models/luxury_serum_bottle.glb",
+        "default_animation": "explode",
+        "default_theme": "warm_studio",
+    },
+    {
+        "id": "pro_camera_lens",
+        "name": "旗舰多镜片长焦镜头",
+        "category": "数码 / 科技测评",
+        "desc": "哑光阳极镜筒 + 红圈标识 + 镀膜蓝紫光学镜片 + 遮光罩（9 个可拆部件）",
+        "url": "/static/threejs-studio/models/pro_camera_lens.glb",
+        "default_animation": "explode",
+        "default_theme": "cyber_lab",
+    },
+    {
+        "id": "anatomic_heart",
+        "name": "3D 医学解剖心脏模型",
+        "category": "医学 / 健康科普",
+        "desc": "左右心室心房 + 主动脉弓 + 肺动脉与冠状动脉脉络（8 个可拆部件）",
+        "url": "/static/threejs-studio/models/anatomic_heart.glb",
+        "default_animation": "floating_scan",
+        "default_theme": "science_obsidian",
+    },
+]
+
 _NO_MASCOT = {"enabled": False, "mode": "none"}
 
 
@@ -227,6 +267,31 @@ EXPANDED_BASES: list[dict[str, Any]] = [
             },
         ),
     },
+    {
+        "id": "glb_showcase",
+        "category": "structure",
+        "style_group": "tech",
+        "name": "Blender 精模 / .glb 在线 3D 展台",
+        "tag": "Blender 导 .glb / 爆炸拆解 / 上传自定义",
+        "description": "直接加载 Blender 精雕导出的 PBR .glb 模型（支持在线上传 .glb 或 .blend 自动转换），60fps 实时展台旋转、全息扫描与一键多部件爆炸拆解。",
+        "default_theme": "finance_gold",
+        "thumbnail": "/static/threejs-studio/thumbnails/glb_showcase.jpg",
+        "sample_scene": _sc(
+            "glb_showcase", "sample_glb", "finance_gold", "Blender 精模展台",
+            "Blender 精模直连浏览器 60fps 实时展示", "支持 4 款官方精模与在线上传 .glb / .blend",
+            {"label": "实时帧率", "from": 24, "to": 60, "suffix": " fps", "badge": "Blender→Three.js", "note": "离线精雕质感 + 线上秒开互动"},
+            "用 Blender 做好精密金属与玻璃模型导出成[[轻量化 GLB]]，放进浏览器就能[[六十帧]]实时旋转和一键爆炸拆解。",
+            {
+                "modelUrl": "/static/threejs-studio/models/brass_orrery_astrolabe.glb",
+                "modelName": "精密黄铜浑天仪",
+                "animationMode": "turntable",
+                "annotations": [
+                    {"title": "Blender 4.5 精雕 PBR", "metric": "8 个独立部件", "desc": "胡桃木与拉丝黄铜质感完整保留", "color": "#facc15"},
+                    {"title": "Three.js 在线实时驱动", "metric": "支持上传 .blend", "desc": "上传源工程自动转 .glb 秒开预览", "color": "#22d3ee"},
+                ],
+            },
+        ),
+    },
 ]
 
 EXPANDED_COMBOS: list[dict[str, Any]] = [
@@ -340,6 +405,81 @@ EXPANDED_PRESETS: list[dict[str, Any]] = [
                 _copy_sc("biz_compound_tower", "fin_snowball", "01 / 03 · 复利阶梯"),
                 _copy_sc("biz_radar_matrix", "fin_radar", "02 / 03 · 六维雷达"),
                 _copy_sc("biz_supply_hub", "fin_arch", "03 / 03 · 底层架构"),
+            ],
+        },
+    },
+    {
+        "id": "blender_glb_showcase",
+        "group": "tech",
+        "name": "Blender 精模在线 3D 展台合集（4 款精模）",
+        "summary": "黄铜浑天仪 + 奢华精华瓶爆炸拆解 + 旗舰镜头拆解 + 医学心脏全息扫描",
+        "spec": {
+            "series": "Blender 精模在线展台",
+            "theme": "finance_gold",
+            "aspect": "16:9",
+            "fps": 30,
+            "bpm": 110,
+            "scenes": [
+                _sc(
+                    "glb_showcase", "glb_astrolabe", "finance_gold", "01 / 04 · 360° 影棚展台",
+                    "精密黄铜浑天仪：文化与高端质感", "Blender 4.5 PBR 材质直出浏览器",
+                    {"label": "独立可拆部件", "from": 0, "to": 8, "suffix": " 件", "badge": "260KB 轻量", "note": "拉丝黄铜 + 胡桃木实时反射"},
+                    "这是由 Blender 精雕导出的[[黄铜浑天仪]]，不到三百 KB，在浏览器里就能丝滑旋转展示。",
+                    {
+                        "modelUrl": "/static/threejs-studio/models/brass_orrery_astrolabe.glb",
+                        "modelName": "精密黄铜浑天仪",
+                        "animationMode": "turntable",
+                        "annotations": [
+                            {"title": "三层子午黄道环", "metric": "拉丝黄铜", "desc": "真实 PBR 金属高光反射", "color": "#facc15"},
+                            {"title": "中心发光恒星核", "metric": "自发光核", "desc": "配合 Three.js 影棚环境光", "color": "#38bdf8"},
+                        ],
+                    },
+                ),
+                _sc(
+                    "glb_showcase", "glb_serum", "warm_studio", "02 / 04 · 一键爆炸拆解",
+                    "奢华精华瓶：9 大结构自动爆炸展开", "美妆带货 3D 卖点拆解",
+                    {"label": "结构拆解层级", "from": 1, "to": 9, "suffix": " 层", "badge": "一键爆炸", "note": "滴管、金环、内胆精华逐层展开"},
+                    "切换爆炸拆解模式，琥珀玻璃瓶、鎏金颈环和[[玻璃滴管]]自动分层展开，美妆带货卖点一目了然。",
+                    {
+                        "modelUrl": "/static/threejs-studio/models/luxury_serum_bottle.glb",
+                        "modelName": "奢华琥珀玻璃精华瓶",
+                        "animationMode": "explode",
+                        "annotations": [
+                            {"title": "玻璃滴管与胶头", "metric": "精准控量", "desc": "独立网格向上平滑展开", "color": "#fbbf24"},
+                            {"title": "琥珀避光瓶身", "metric": "活性锁鲜", "desc": "双层瓶身隔绝氧化", "color": "#fb7185"},
+                        ],
+                    },
+                ),
+                _sc(
+                    "glb_showcase", "glb_lens", "cyber_lab", "03 / 04 · 数码结构透视",
+                    "旗舰长焦镜头：多层镀膜镜片拆解", "数码科技测评必备",
+                    {"label": "精密镜组部件", "from": 1, "to": 9, "suffix": " 组", "badge": "红圈旗舰", "note": "蓝紫光学镀膜清晰呈现"},
+                    "把旗舰长焦镜头一键拆开，[[蓝紫光学镀膜镜片]]、红圈标识和金属卡口层次分明。",
+                    {
+                        "modelUrl": "/static/threejs-studio/models/pro_camera_lens.glb",
+                        "modelName": "旗舰多镜片长焦镜头",
+                        "animationMode": "explode",
+                        "annotations": [
+                            {"title": "蓝紫镀膜前镜组", "metric": "低色散", "desc": "抑制眩光鬼影", "color": "#38bdf8"},
+                            {"title": "全金属卡口与红圈", "metric": "专业旗舰", "desc": "精密滚花对焦结构", "color": "#ef4444"},
+                        ],
+                    },
+                ),
+                _sc(
+                    "glb_showcase", "glb_heart", "science_obsidian", "04 / 04 · 全息激光扫描",
+                    "3D 解剖心脏模型：全息扫描科普", "医学健康与生物教学",
+                    {"label": "解剖结构标注", "from": 1, "to": 8, "suffix": " 处", "badge": "全息扫描", "note": "动静脉分色直观辨认"},
+                    "开启全息扫描模式，激光环扫过[[心室与主动脉弓]]，让枯燥的医学解剖一秒变立体。",
+                    {
+                        "modelUrl": "/static/threejs-studio/models/anatomic_heart.glb",
+                        "modelName": "3D 医学解剖心脏模型",
+                        "animationMode": "floating_scan",
+                        "annotations": [
+                            {"title": "主动脉弓与心室", "metric": "红色动脉", "desc": "泵送富氧血至全身", "color": "#f97316"},
+                            {"title": "上腔静脉与肺动脉", "metric": "蓝色静脉", "desc": "回流血液进入肺循环", "color": "#38bdf8"},
+                        ],
+                    },
+                ),
             ],
         },
     },
