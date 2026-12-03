@@ -246,13 +246,22 @@ export const BOARD_STEPS = KEPU_STEPS
 export function pipelineModeLabel(mode?: string | null) {
   if (mode === 'image_text') return translateUi("workflow.stillImageVideo")
   if (mode === 'avatar') return translateUi("workflow.talkingHeadNarration")
+  if (mode === 'threejs_base') return '3D 科普底座'
   return translateUi("workflow.aiVideo")
 }
 
-/** 静图成片跳过「镜头视频」步；数字人口播改两步的名称 */
+/** 静图成片跳过「镜头视频」步；数字人口播改两步的名称；3D 科普底座为 4 步实时预览流 */
 export function kepuSteps(pipelineMode?: string | null) {
   if (pipelineMode === 'image_text') {
     return IMAGE_TEXT_STEPS
+  }
+  if (pipelineMode === 'threejs_base') {
+    return [
+      { key: 'topic', label: '底座设置' },
+      { key: 'confirm', label: '3D 分镜与预览' },
+      { key: 'assets', label: '配音与频谱' },
+      { key: 'compose', label: '成片导出' },
+    ]
   }
   if (pipelineMode === 'avatar') {
     return KEPU_STEPS.map((s) =>

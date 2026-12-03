@@ -125,7 +125,10 @@ async def plan_items(db, task) -> list[dict]:
         project = (await db.execute(select(Project).where(Project.id == task.project_id).options(selectinload(Project.shots), selectinload(Project.template)))).scalar_one_or_none() if task.project_id else None
         if not project:
             return []
-        from app.services.kepu_stages import is_avatar, normalize_kepu_pipeline_phase, shot_image_ready, shot_video_ready
+        from app.services.kepu_stages import is_avatar, is_threejs, normalize_kepu_pipeline_phase, shot_image_ready, shot_video_ready
+        # Three.js 科普底座不调用 Seedream/Seedance，跳过固定媒体模型价目校验
+        if is_threejs(project):
+            return []
         from app.services.pipeline import _image_size_for, _kepu_seedance_generate_audio, _project_output_ratio
         from app.services import seedance_segments as segplan
         phase = normalize_kepu_pipeline_phase(str(p.get("phase") or "script"), project)

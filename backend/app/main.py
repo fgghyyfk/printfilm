@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.api import auth, billing, billing_stripe, capabilities, creation, projects, site, tasks, templates, tools
 from app.api import teams, team_billing, team_content, team_edit_locks
-from app.api import project_avatar
+from app.api import project_avatar, threejs_studio
 from app.api import ecom_elements, ecom_hub, ecom_jobs, ecom_products, ecom_scenes, ecom_set
 from app.api.admin import router as admin_router
 from app.api.drama import router as drama_router
@@ -133,6 +133,7 @@ app.include_router(templates.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
 app.include_router(creation.router, prefix="/api")
 app.include_router(project_avatar.router, prefix="/api")
+app.include_router(threejs_studio.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")
 app.include_router(billing.router, prefix="/api")
 app.include_router(billing_stripe.router, prefix="/api")
@@ -251,6 +252,11 @@ async def _apply_schema_patches(engine_override: AsyncEngine | None = None) -> N
             await conn.execute(text("ALTER TABLE shots ADD COLUMN avatar_job_id VARCHAR(64)"))
         if "highlights" not in scols:
             await conn.execute(text("ALTER TABLE shots ADD COLUMN highlights VARCHAR(256) DEFAULT ''"))
+        await conn.execute(text("ALTER TABLE shots ADD COLUMN IF NOT EXISTS threejs_scene JSON DEFAULT '{}'"))
+        await conn.execute(text("ALTER TABLE shots ADD COLUMN IF NOT EXISTS render_job_id VARCHAR(64)"))
+        await conn.execute(text("ALTER TABLE templates ADD COLUMN IF NOT EXISTS render_engine VARCHAR(32) DEFAULT 'media'"))
+        await conn.execute(text("ALTER TABLE templates ADD COLUMN IF NOT EXISTS threejs_config JSON DEFAULT '{}'"))
+        await conn.execute(text("ALTER TABLE projects ADD COLUMN IF NOT EXISTS threejs_spec JSON DEFAULT '{}'"))
 
         pcols = await _pg_columns(conn, "projects")
         if "ecom_set_id" not in pcols:

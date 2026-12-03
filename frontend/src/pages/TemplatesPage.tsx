@@ -10,16 +10,25 @@ import { shortVideoCreatePath } from '../lib/shortVideoRoutes'
 export default function TemplatesPage() {
   const { t: translateUi } = useI18n()
   const nav = useNavigate()
-  const [templates, setTemplates] = useState<Template[]>([])
+  const [tab, setTab] = useState<'media' | 'threejs_base'>('media')
+  const [mediaTemplates, setMediaTemplates] = useState<Template[]>([])
+  const [threejsTemplates, setThreejsTemplates] = useState<Template[]>([])
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
 
   useEffect(() => {
-    api
-      .templates()
-      .then(setTemplates)
+    Promise.all([
+      api.templates(),
+      api.templates('threejs_base').catch(() => [] as Template[]),
+    ])
+      .then(([media, threejs]) => {
+        setMediaTemplates(media)
+        setThreejsTemplates(threejs)
+      })
       .catch((e) => setError(String(e.message || e)))
   }, [])
+
+  const templates = tab === 'threejs_base' ? threejsTemplates : mediaTemplates
 
   const filtered = useMemo(() => {
     let list = templates
@@ -33,7 +42,8 @@ export default function TemplatesPage() {
   }, [templates, q])
 
   function openTemplate(t: Template) {
-    const path = shortVideoCreatePath(t.id)
+    const mode = t.render_engine === 'threejs_base' ? 'threejs_base' : undefined
+    const path = shortVideoCreatePath(t.id, mode)
     nav(localStorage.getItem('token') ? path : `/auth?next=${encodeURIComponent(path)}`)
   }
 
@@ -42,7 +52,31 @@ export default function TemplatesPage() {
       <div className="pf-section-head">
         <div>
           <h2>{translateUi("workflow.templateLibrary")}</h2>
-          <p>四种精选动画与插画风格，从想法、文案分镜到画面配音，分步完成短片。默认使用 3D 动画。</p>
+          <p>
+            {tab === 'threejs_base'
+              ? 'JSON 驱动 Three.js 3D 科普底座，支持 9:16 竖屏 & 16:9 横屏实时预览与 4 套底座无缝混切。'
+              : '四种精选动画与插画风格，从想法、文案分镜到画面配音，分步完成短片。默认使用 3D 动画。'}
+          </p>
+        </div>
+        <div className="pf-tabs" role="tablist" aria-label="模板引擎分类" style={{ display: 'flex', gap: '0.5rem' }}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'media'}
+            className={`pf-btn ${tab === 'media' ? 'pf-btn-lime' : 'pf-btn-outline'} pf-btn-sm`}
+            onClick={() => setTab('media')}
+          >
+            AI 动画短片 ({mediaTemplates.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'threejs_base'}
+            className={`pf-btn ${tab === 'threejs_base' ? 'pf-btn-lime' : 'pf-btn-outline'} pf-btn-sm`}
+            onClick={() => setTab('threejs_base')}
+          >
+            3D 科普底座 ({threejsTemplates.length})
+          </button>
         </div>
       </div>
       <div className="pf-search" style={{ maxWidth: 420, marginBottom: '1rem' }}>

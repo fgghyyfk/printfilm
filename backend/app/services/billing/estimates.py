@@ -116,11 +116,17 @@ def _catalog_image_fen(settings: Settings, *, model: str = "", size: str = "", p
 def _estimate_assets_fen(project: Project, settings: Settings) -> int:
     """只估尚未完成的出图 + 整片配音（不含镜头视频）。"""
     shots = list(project.shots or [])
-    # 数字人：分镜图就是上传的半身照，不出图
-    avatar = (getattr(project, "pipeline_mode", "") or "") == "avatar"
-    need_img = 0 if avatar else sum(1 for s in shots if not shot_image_ready(s))
+    mode = getattr(project, "pipeline_mode", "") or ""
+    # 数字人：分镜图就是上传的半身照，不出图；Three.js 底座不出 AI 图
+    avatar = mode == "avatar"
+    threejs = mode == "threejs_base"
+    need_img = 0 if (avatar or threejs) else sum(1 for s in shots if not shot_image_ready(s))
     # 整片 TTS 一次估算；旁白已就绪（整片文件或全部镜头文件）则不再预扣
-    need_tts = 0 if project_audio_ready(project) else 1
+    threejs_tts_provider = str((getattr(project, "threejs_spec", None) or {}).get("tts_provider") or "platform").lower()
+    if threejs and threejs_tts_provider != "platform":
+        need_tts = 0
+    else:
+        need_tts = 0 if project_audio_ready(project) else 1
     # 数字人：要画的场景图按改图模型张价
     scene = 0
     if avatar:
@@ -207,6 +213,10 @@ def estimate_phase_fen(project: Project, phase: str, settings: Settings | None =
         return _estimate_videos_fen(project, s)
 
     if raw == "compose":
+        if (getattr(project, "pipeline_mode", "") or "") == "threejs_base":
+            rate = int(getattr(s, "threejs_render_fen_per_sec", 0) or 0)
+            total_sec = sum(max(float(getattr(sh, "duration", 5.5) or 5.5), 2.0) for sh in (project.shots or []))
+            return max(0, int(round(total_sec * rate))) if rate > 0 else 0
         return max(1, _estimate_privacy_audio_fen(project, s))
 
     return _estimate_assets_fen(project, s)
@@ -287,6 +297,8 @@ async def estimate_task_fen(db: AsyncSession, task: TaskRun, settings: Settings 
             pid = task.project_id or payload.get("project_id")
             project = (await db.execute(select(Project).where(Project.id == int(pid)).options(
                 selectinload(Project.shots), selectinload(Project.template)))).scalar_one_or_none() if pid else None
+            if project and (getattr(project, "pipeline_mode", "") or "") == "threejs_base":
+                return estimate_phase_fen(project, "compose", settings=s)
             return max(1, _estimate_privacy_audio_fen(project, s)) if project else 1
         if task_type == "avatar_auto":
             # 全自动出片：写稿 + 场景图 + 配音 + 对口型，按文稿字数估时长

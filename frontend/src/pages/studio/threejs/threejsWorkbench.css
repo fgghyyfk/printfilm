@@ -1,0 +1,346 @@
+/* 映创 Three.js 科普底座工作台 · 三步流程样式（步骤条、第 1 步表单、整片底座配置栏、逐幕卡片、12 底座弹窗骨架、预览窗增强）；主色墨绿 #145c4b */
+
+/* ---------- 顶部三步进度条 ---------- */
+.t3-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.t3-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--pf-border, rgba(148, 163, 184, 0.3));
+  background: var(--pf-card, #ffffff);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.t3-step:hover { border-color: rgba(20, 92, 75, 0.5); }
+.t3-step.is-active {
+  border-color: #145c4b;
+  background: rgba(20, 92, 75, 0.07);
+  box-shadow: 0 6px 18px rgba(20, 92, 75, 0.12);
+}
+.t3-step-dot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--pf-muted, #64748b);
+  font-size: 13px;
+  font-weight: 900;
+}
+.t3-step.is-active .t3-step-dot { background: #145c4b; color: #ffffff; }
+.t3-step.is-done .t3-step-dot { background: rgba(20, 92, 75, 0.16); color: #145c4b; }
+.t3-step-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.t3-step-text strong { font-size: 14px; font-weight: 800; }
+.t3-step-text small { font-size: 11.5px; color: var(--pf-muted, #64748b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t3-step-line {
+  position: absolute;
+  right: -11px;
+  top: 50%;
+  width: 12px;
+  height: 2px;
+  background: rgba(20, 92, 75, 0.3);
+}
+@media (max-width: 720px) {
+  .t3-stepper { grid-template-columns: 1fr; }
+  .t3-step-line { display: none; }
+}
+
+.t3-main-col { min-width: 0; }
+.t3-muted-line { font-size: 12.5px; color: var(--pf-muted, #64748b); margin: 0; }
+.t3-field-block { margin-top: 12px; }
+.t3-field-hint { margin: -4px 0 0; font-size: 11.5px; color: var(--pf-muted, #64748b); }
+.t3-field textarea { resize: vertical; line-height: 1.5; }
+
+/* ---------- 第 1 步：幕数 / 主按钮 / 示例模板 ---------- */
+.t3-count-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.t3-count-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 104px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--pf-border, rgba(148, 163, 184, 0.3));
+  background: transparent;
+  color: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.t3-count-chip small { font-size: 11px; font-weight: 500; color: var(--pf-muted, #64748b); }
+.t3-count-chip.is-active { border-color: #145c4b; background: rgba(20, 92, 75, 0.08); color: #145c4b; }
+.t3-tone-grid { margin: 0; }
+
+.t3-plan-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--pf-border, rgba(148, 163, 184, 0.35));
+}
+.t3-plan-cta .t3-muted-line { flex: 1 1 240px; }
+
+.t3-preset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .t3-preset-grid { grid-template-columns: 1fr; } }
+.t3-preset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1.5px solid var(--pf-border, rgba(148, 163, 184, 0.3));
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.t3-preset-card:hover { border-color: #145c4b; transform: translateY(-1px); }
+.t3-preset-card.is-active { border-color: #145c4b; background: rgba(20, 92, 75, 0.06); }
+.t3-preset-card strong { font-size: 13.5px; font-weight: 800; }
+.t3-preset-card small { font-size: 12px; color: var(--pf-muted, #64748b); line-height: 1.4; }
+.t3-preset-meta { margin-top: auto; font-size: 12px; font-weight: 700; color: #145c4b; }
+
+/* ---------- 第 2 步：整片底座配置栏 ---------- */
+.t3-notice {
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(20, 92, 75, 0.08);
+  color: #145c4b;
+  font-size: 13px;
+}
+.t3-unify-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); gap: 12px; }
+@media (max-width: 760px) { .t3-unify-grid { grid-template-columns: 1fr; } }
+.t3-unify-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(20, 92, 75, 0.04);
+  border: 1px solid rgba(20, 92, 75, 0.16);
+}
+.t3-unify-block p { margin: 0 0 4px; font-size: 12px; color: var(--pf-muted, #64748b); }
+.t3-unify-title { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 800; color: #145c4b; }
+.t3-combo-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+@media (max-width: 520px) { .t3-combo-list { grid-template-columns: 1fr; } }
+.t3-combo-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(20, 92, 75, 0.25);
+  background: var(--pf-card, #ffffff);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.t3-combo-btn strong { font-size: 12.5px; }
+.t3-combo-btn small {
+  font-size: 11px;
+  color: var(--pf-muted, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.t3-combo-btn:hover,
+.t3-combo-btn.is-active { border-color: #145c4b; background: rgba(20, 92, 75, 0.08); }
+.t3-combo-btn.is-active strong { color: #145c4b; }
+
+/* ---------- 第 2 步：逐幕分镜卡片 ---------- */
+.t3-scene-list { display: flex; flex-direction: column; gap: 12px; }
+.t3-scene-card {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--pf-border, rgba(148, 163, 184, 0.28));
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.t3-scene-card.is-active { border-color: #145c4b; box-shadow: 0 0 0 3px rgba(20, 92, 75, 0.1); }
+@media (max-width: 700px) { .t3-scene-card { grid-template-columns: 1fr; } }
+.t3-scene-media { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.t3-scene-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #071326;
+}
+.t3-scene-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.t3-scene-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 12px;
+}
+.t3-scene-index {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(20, 92, 75, 0.92);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.t3-scene-base-name { font-size: 13px; font-weight: 800; line-height: 1.35; }
+.t3-scene-swap { align-self: flex-start; }
+.t3-scene-fields { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.t3-scene-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.t3-scene-step {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(20, 92, 75, 0.1);
+  color: #145c4b;
+}
+.t3-scene-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.t3-kpi-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 0.7fr) minmax(0, 0.7fr); gap: 8px; }
+@media (max-width: 760px) { .t3-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.t3-mini-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.t3-mini-btn:not(:disabled):hover { border-color: #145c4b; color: #145c4b; }
+.t3-mini-btn.is-on { border-color: #145c4b; background: rgba(20, 92, 75, 0.1); color: #145c4b; }
+.t3-mini-btn.is-danger:not(:disabled):hover { border-color: #dc2626; color: #dc2626; }
+
+.t3-add-scene {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 11px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(20, 92, 75, 0.4);
+  background: rgba(20, 92, 75, 0.03);
+  color: #145c4b;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.t3-add-scene:hover:not(:disabled) { background: rgba(20, 92, 75, 0.08); }
+.t3-add-scene:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.t3-step-nav { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.t3-empty { text-align: center; color: var(--pf-muted, #64748b); }
+
+/* ---------- 第 3 步 ---------- */
+.t3-swatch-auto { background: conic-gradient(#22d3ee, #34d399, #ff2e63, #fbbf24, #2563eb, #22d3ee); }
+.t3-json-box { margin-top: 14px; }
+.t3-json-box summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+.t3-json-box .t3-json-editor {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--pf-border, rgba(148, 163, 184, 0.35));
+  background: var(--pf-surface, transparent);
+  color: inherit;
+}
+.t3-json-actions { display: flex; gap: 8px; margin-top: 6px; }
+.t3-download { margin-top: 8px; text-decoration: none; }
+.t3-history { margin-top: 16px; }
+.t3-history h3 { margin: 0 0 8px; font-size: 14px; font-weight: 800; }
+
+/* ---------- 右侧预览窗增强 ---------- */
+.t3-preview-card { margin-bottom: 0; }
+.t3-scene-pill.is-active { border-color: #145c4b; background: #145c4b; color: #ffffff; }
+.t3-preview-caption {
+  margin: -4px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--pf-muted, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.t3-sample-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(20, 92, 75, 0.1);
+  color: #145c4b;
+  font-size: 12.5px;
+}
+
+/* ---------- 12 底座选择弹窗：居中宽屏大弹窗骨架（类型卡片、卡片网格与内嵌试看见 threejsBasePicker.css） ---------- */
+.t3-picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(8, 20, 17, 0.5);
+  backdrop-filter: blur(3px);
+}
+.t3-picker {
+  position: fixed;
+  z-index: 61;
+  top: 50%;
+  left: 50%;
+  width: min(1240px, 94vw);
+  height: min(86vh, 840px);
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: var(--pf-card, #ffffff);
+  box-shadow: 0 32px 80px rgba(8, 20, 17, 0.36);
+  overflow: hidden;
+}
+.t3-picker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 22px 8px;
+}
+.t3-picker-head h3 { margin: 0; font-size: 19px; font-weight: 900; }
+.t3-picker-head p { margin: 4px 0 0; font-size: 13px; color: var(--pf-muted, #64748b); }
+.t3-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--pf-border, rgba(148, 163, 184, 0.35));
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.t3-icon-btn:hover { border-color: #145c4b; color: #145c4b; }
+@media (max-width: 720px) {
+  .t3-picker { width: 100vw; height: 100dvh; border-radius: 0; }
+}

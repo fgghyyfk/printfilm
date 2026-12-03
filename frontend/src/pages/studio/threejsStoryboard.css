@@ -1,0 +1,223 @@
+.pf-3d-board {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.pf-3d-workspace {
+  display: grid;
+  grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.pf-3d-workspace.is-landscape {
+  grid-template-columns: minmax(520px, 590px) minmax(0, 1fr);
+}
+
+@media (max-width: 1080px) {
+  .pf-3d-workspace,
+  .pf-3d-workspace.is-landscape {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pf-3d-preview {
+  background: var(--pf-surface, #111827);
+  border: 1px solid var(--pf-border, rgba(148, 163, 184, 0.2));
+  border-radius: 16px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.pf-3d-preview-bar {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pf-3d-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(34, 211, 238, 0.14);
+  color: #22d3ee;
+}
+
+.pf-3d-aspect-switch {
+  display: inline-flex;
+  border: 1px solid var(--pf-border, rgba(148, 163, 184, 0.28));
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.pf-3d-aspect-switch button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.pf-3d-aspect-switch button.is-active {
+  background: var(--pf-accent, #22d3ee);
+  color: #0b1120;
+  font-weight: 700;
+}
+
+.pf-3d-stage-shell {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #071326;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.pf-3d-stage-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.9);
+  color: #fca5a5;
+  font-size: 0.86rem;
+  text-align: center;
+}
+
+.pf-3d-controls {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pf-3d-controls input[type='range'] {
+  flex: 1;
+}
+
+.pf-3d-time {
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+  min-width: 82px;
+  text-align: right;
+}
+
+.pf-3d-scene-pills {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.pf-3d-scene-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--pf-border, rgba(148, 163, 184, 0.25));
+  background: transparent;
+  color: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.pf-3d-scene-pill.is-active {
+  border-color: #22d3ee;
+  background: rgba(34, 211, 238, 0.14);
+}
+
+.pf-3d-inspector {
+  background: var(--pf-surface, #111827);
+  border: 1px solid var(--pf-border, rgba(148, 163, 184, 0.2));
+  border-radius: 16px;
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.pf-3d-inspector-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.pf-3d-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .pf-3d-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pf-3d-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.pf-3d-field input,
+.pf-3d-field select,
+.pf-3d-field textarea {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--pf-border, rgba(148, 163, 184, 0.28));
+  background: var(--pf-bg, #0b1120);
+  color: inherit;
+  font: inherit;
+}
+
+.pf-3d-theme-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.pf-3d-theme-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--pf-border, rgba(148, 163, 184, 0.28));
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.pf-3d-theme-chip.is-active {
+  border-color: #22d3ee;
+  box-shadow: 0 0 0 1px #22d3ee;
+}
+
+.pf-3d-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.pf-3d-json {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}

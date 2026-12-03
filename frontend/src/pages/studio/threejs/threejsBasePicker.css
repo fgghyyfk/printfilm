@@ -1,0 +1,251 @@
+/* 映创 Three.js 12 底座选择弹窗：Step A 风格类型大卡片 / Step B 封面卡片网格 / 右侧内嵌实时 3D 试看；主色墨绿 #145c4b */
+
+/* ---------- Step 标签 ---------- */
+.t3-pk-step-label {
+  margin: 4px 22px 8px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #145c4b;
+}
+.t3-pk-step-label.is-inline { margin: 0; }
+
+/* ---------- Step A：风格类型大卡片切换栏 ---------- */
+.t3-pk-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 22px 14px;
+}
+.t3-pk-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  border: 1.5px solid var(--pf-border, rgba(148, 163, 184, 0.3));
+  background: var(--pf-card, #ffffff);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease, background 0.16s ease;
+}
+.t3-pk-group:hover { border-color: rgba(20, 92, 75, 0.55); transform: translateY(-1px); }
+.t3-pk-group.is-active {
+  border-color: #145c4b;
+  background: rgba(20, 92, 75, 0.07);
+  box-shadow: 0 8px 22px rgba(20, 92, 75, 0.14), inset 0 0 0 1px #145c4b;
+}
+.t3-pk-group-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #145c4b, #1f8a6f);
+}
+.t3-pk-group.is-cartoon .t3-pk-group-icon { background: linear-gradient(135deg, #f472b6, #fbbf24); }
+.t3-pk-group.is-tech .t3-pk-group-icon { background: linear-gradient(135deg, #0f2a44, #0e7490); }
+.t3-pk-group-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.t3-pk-group-text strong { font-size: 15.5px; font-weight: 900; }
+.t3-pk-group-text strong em { font-style: normal; font-weight: 700; font-size: 13px; color: var(--pf-muted, #64748b); }
+.t3-pk-group.is-active .t3-pk-group-text strong { color: #145c4b; }
+.t3-pk-group-badge {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(20, 92, 75, 0.1);
+  color: #145c4b;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.t3-pk-group-text small {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--pf-muted, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 主体左右分栏 ---------- */
+.t3-pk-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 66fr) minmax(300px, 34fr);
+  border-top: 1px solid var(--pf-border, rgba(148, 163, 184, 0.25));
+}
+.t3-pk-list { min-height: 0; overflow-y: auto; padding: 14px 18px 22px 22px; }
+.t3-pk-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.t3-pk-subtabs { margin: 0; }
+.t3-pk-empty { padding: 40px 0; text-align: center; color: var(--pf-muted, #64748b); font-size: 13px; }
+
+/* ---------- Step B：2 列 16:9 封面大卡片 ---------- */
+.t3-pk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.t3-pk-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1.5px solid var(--pf-border, rgba(148, 163, 184, 0.3));
+  background: var(--pf-card, #ffffff);
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+.t3-pk-card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12); }
+.t3-pk-card.is-selected { border-color: #145c4b; box-shadow: 0 0 0 2px rgba(20, 92, 75, 0.16); }
+.t3-pk-card.is-previewing { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22); }
+.t3-pk-thumb { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #071326; }
+.t3-pk-thumb.is-cartoon { background: linear-gradient(135deg, #dbeafe, #fef3c7 55%, #fce7f3); }
+.t3-pk-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.3s ease; }
+.t3-pk-card:hover .t3-pk-thumb img { transform: scale(1.04); }
+.t3-pk-thumb-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.86);
+}
+.t3-pk-thumb.is-cartoon .t3-pk-thumb-fallback { color: #145c4b; }
+.t3-pk-chip {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+.t3-pk-chip.is-cartoon { background: linear-gradient(90deg, #ec4899, #f59e0b); }
+.t3-pk-chip.is-tech { background: rgba(15, 42, 68, 0.88); }
+.t3-pk-chip.is-static { position: static; box-shadow: none; white-space: nowrap; }
+.t3-pk-current,
+.t3-pk-live {
+  position: absolute;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+.t3-pk-current { top: 10px; background: #145c4b; }
+.t3-pk-live { bottom: 10px; background: #10b981; }
+.t3-pk-card-body { display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 12px 14px 13px; }
+.t3-pk-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.t3-pk-card-top strong { font-size: 15px; font-weight: 900; line-height: 1.3; }
+.t3-pk-card-body small,
+.t3-pk-info small {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--pf-muted, #64748b);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.t3-pk-card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 6px; }
+.t3-pk-ghost-btn,
+.t3-pk-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.t3-pk-ghost-btn { border: 1px solid rgba(20, 92, 75, 0.35); background: transparent; color: #145c4b; }
+.t3-pk-ghost-btn:hover { background: rgba(20, 92, 75, 0.08); }
+.t3-pk-pick-btn { border: 1px solid #145c4b; background: #145c4b; color: #ffffff; }
+.t3-pk-pick-btn:hover { background: #0f4a3c; }
+
+/* ---------- 右侧内嵌实时 3D 试看 ---------- */
+.t3-pk-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px 20px 18px;
+  border-left: 1px solid var(--pf-border, rgba(148, 163, 184, 0.25));
+  background: rgba(20, 92, 75, 0.04);
+}
+.t3-pk-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.t3-pk-side-head strong { font-size: 14px; font-weight: 900; color: #145c4b; }
+.t3-pk-stage { position: relative; flex: 1; min-height: 220px; display: flex; align-items: center; justify-content: center; }
+.t3-pk-stage-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0b1220;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.22);
+}
+.t3-pk-stage-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(11, 18, 32, 0.55);
+  pointer-events: none;
+}
+.t3-pk-info { display: flex; flex-direction: column; gap: 6px; }
+.t3-pk-info small { -webkit-line-clamp: 3; }
+.t3-pk-confirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 0;
+  background: #145c4b;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(20, 92, 75, 0.28);
+}
+.t3-pk-confirm:hover { background: #0f4a3c; }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1100px) {
+  .t3-pk-group-text small { display: none; }
+}
+@media (max-width: 960px) {
+  .t3-pk-main { grid-template-columns: 1fr; overflow-y: auto; }
+  .t3-pk-list { overflow: visible; }
+  .t3-pk-side { order: -1; border-left: 0; border-bottom: 1px solid var(--pf-border, rgba(148, 163, 184, 0.25)); }
+  .t3-pk-stage { flex: none; height: 360px; }
+}
+@media (max-width: 640px) {
+  .t3-pk-groups { grid-template-columns: 1fr; gap: 8px; }
+  .t3-pk-grid { grid-template-columns: 1fr; }
+}

@@ -28,6 +28,7 @@ const PricingPage = lazy(() => import('./pages/PricingPage'))
 const StudioPage = lazy(() => import('./pages/StudioPage'))
 const TemplatesPage = lazy(() => import('./pages/TemplatesPage'))
 const CreateProjectPage = lazy(() => import('./pages/studio/CreateProjectPage'))
+const ThreejsStudioPage = lazy(() => import('./pages/studio/ThreejsStudioPage'))
 const CreationSessionEditorBridge = lazy(() => import('./pages/studio/CreationSessionEditorBridge'))
 const StyleConfigPage = lazy(() => import('./pages/studio/StyleConfigPage'))
 const StoryboardPage = lazy(() => import('./pages/studio/StoryboardPage'))
@@ -113,6 +114,7 @@ function AppRoutes() {
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/studio/new" element={<CreateProjectPage />} />
+        <Route path="/studio/threejs" element={<ThreejsStudioPage />} />
         <Route path="/studio/sessions/:sessionId" element={<CreationSessionEditorBridge />} />
         <Route path="/studio/:id/style" element={<StyleConfigPage />} />
         <Route path="/studio/:id/editor" element={<EditorPage />} />

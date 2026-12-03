@@ -328,13 +328,21 @@ async def create_project(
     user: User = Depends(get_current_user),
 ) -> Project:
     from app.models import Template
-    from app.services.creation_templates import CREATION_TEMPLATE_IDS
+    from app.services.creation_templates import ALLOWED_CREATION_TEMPLATE_IDS
 
-    if body.template_id not in CREATION_TEMPLATE_IDS:
-        raise HTTPException(status_code=400, detail="请选择可用的动画模板")
+    if body.template_id not in ALLOWED_CREATION_TEMPLATE_IDS:
+        raise HTTPException(status_code=400, detail="请选择可用的动画或 3D 科普底座模板")
     tpl = await db.get(Template, body.template_id)
     if not tpl or not tpl.is_active:
         raise HTTPException(status_code=400, detail="无效模板")
+    initial_threejs_spec = dict(body.threejs_spec or {}) if isinstance(body.threejs_spec, dict) else {}
+    if body.pipeline_mode == "threejs_base" and isinstance(getattr(tpl, "threejs_config", None), dict):
+        tcfg = tpl.threejs_config
+        initial_threejs_spec.setdefault("theme", tcfg.get("default_theme", "cyber_lab"))
+        if "mascot" not in initial_threejs_spec and isinstance(tcfg.get("default_mascot"), dict):
+            initial_threejs_spec["mascot"] = dict(tcfg["default_mascot"])
+        initial_threejs_spec.setdefault("bgm_source", tcfg.get("default_bgm_source", "library"))
+        initial_threejs_spec.setdefault("tts_provider", tcfg.get("default_tts_provider", "platform"))
     project = Project(
         user_id=user.id,
         template_id=body.template_id,
@@ -344,6 +352,7 @@ async def create_project(
         target_duration_sec=body.target_duration_sec,
         resolution_mode=body.resolution_mode,
         pipeline_mode=body.pipeline_mode,
+        threejs_spec=initial_threejs_spec,
         auto_advance=body.auto_advance and body.pipeline_mode != "avatar",
         image_reference_mode=body.image_reference_mode,
         output_ratio=(body.output_ratio or "").strip(),
@@ -386,7 +395,7 @@ async def list_projects(
     q: str | None = Query(None, description="项目标题搜索关键词"),
     pipeline_mode: str | None = Query(
         None,
-        description="制作模式：full 完整视频、image_text 图文、avatar 数字人口播；不传时查询全部",
+        description="制作模式：full 完整视频、image_text 图文、avatar 数字人口播、threejs_base 3D科普底座；不传时查询全部",
     ),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -616,7 +625,7 @@ async def update_project(
             shot.audio_url = None
             shot.video_url = None
             shot.avatar_job_id = None
-    if voice_changed or mode_changed or title_undo or "bgm_lock" in data or "subtitle_preset" in data:
+    if voice_changed or mode_changed or title_undo or "bgm_lock" in data or "subtitle_preset" in data or "threejs_spec" in data:
         _demote_after_edit(project, recheck_stage=voice_changed or mode_changed)
     await db.commit()
     return await _get_owned_project(db, project_id, user)
@@ -1145,6 +1154,14 @@ async def update_shot(
     native_audio = pipeline_service._kepu_seedance_native_audio(project)
     visual_video_dirty = shot_video_content_changed(shot, data)
     video_dirty = shot_video_content_changed(shot, data, native_audio=native_audio) or (native_audio and audio_dirty)
+    if (project.pipeline_mode or "") == "threejs_base" and "threejs_scene" in data and isinstance(data["threejs_scene"], dict):
+        # 同步 threejs_scene.subtitles 文本到 shot.narration，保证语音与合规扫描一致
+        subs = data["threejs_scene"].get("subtitles")
+        if isinstance(subs, list) and subs:
+            merged_sub = " ".join(str(item.get("text") or "").strip() for item in subs if isinstance(item, dict)).strip()
+            if merged_sub and merged_sub != str(shot.narration or "").strip():
+                data["narration"] = merged_sub
+                audio_dirty = True
     for k, v in data.items():
         setattr(shot, k, v)
     if (project.pipeline_mode or "") == "avatar":
@@ -1206,6 +1223,8 @@ async def regen_image(
     if (project.pipeline_mode or "full") == "avatar":
         # 普通生图不带定妆照，会把数字人换成别的人。
         raise HTTPException(status_code=400, detail="数字人请使用重画场景")
+    if (project.pipeline_mode or "full") == "threejs_base":
+        raise HTTPException(status_code=400, detail="3D 科普底座由引擎实时渲染，无需单独生图")
     shot = next((s for s in project.shots if s.id == shot_id), None)
     if not shot:
         raise HTTPException(status_code=404, detail="分镜不存在")
@@ -1238,8 +1257,8 @@ async def regen_video(
 ) -> Project:
     project = await _get_owned_project(db, project_id, user)
     _ensure_side_task_allowed(project)
-    if (project.pipeline_mode or "full") == "image_text":
-        raise HTTPException(status_code=400, detail="图文模式无需生成 AI 视频，请直接重新合成成片")
+    if (project.pipeline_mode or "full") in {"image_text", "threejs_base"}:
+        raise HTTPException(status_code=400, detail="当前模式无需生成 AI 视频，请直接重新合成成片")
     shot = next((s for s in project.shots if s.id == shot_id), None)
     if not shot or not (shot.image_url or shot.image_ark_url):
         detail = "请先上传数字人照片并完成配音" if (project.pipeline_mode or "") == "avatar" else "请先生成该镜画面"
@@ -1351,10 +1370,12 @@ async def compose_only(
     """需要登录，根据本人项目已有的图片、音频和视频素材提交后台合成任务；至少存在分镜图片或镜头视频，且没有活动生成任务。返回项目当前状态，不等待成片完成。"""
     project = await _get_owned_project(db, project_id, user, lock=True)
     await _ensure_compose_allowed(db, user, project)
-    if not project.shots or not (
-        any(s.image_url for s in project.shots) or any(s.video_url for s in project.shots)
+    is_threejs = (project.pipeline_mode or "full") == "threejs_base"
+    if not project.shots or (
+        not is_threejs
+        and not (any(s.image_url for s in project.shots) or any(s.video_url for s in project.shots))
     ):
-        raise HTTPException(status_code=400, detail="缺少分镜图或镜头视频，无法合成")
+        raise HTTPException(status_code=400, detail="缺少分镜内容或素材，无法合成")
     project.status = ProjectStatus.COMPOSING
     project.progress = 90
     project.error_msg = None
@@ -1364,8 +1385,60 @@ async def compose_only(
         user,
         project_id=project_id,
         task_type="project_compose_only",
+        payload={"pipeline_mode": project.pipeline_mode or "full"},
     )
     return await _get_owned_project(db, project_id, user)
+
+
+@router.get(
+    "/projects/{project_id}/threejs-spec",
+    summary="获取 Three.js 科普底座运行期 Spec",
+    description="需要登录，拼装返回项目的完整 Three.js 3D 底座运行期 JSON、音频与频谱特征地址，供前端实时 WebGL 预览。",
+    response_description="Three.js 运行期 Spec 与音频地址",
+)
+async def get_threejs_runtime_spec(
+    project_id: int,
+    aspect: str | None = Query(default=None, pattern="^(9:16|16:9)$"),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    from app.services.threejs.schema import assemble_runtime_spec
+
+    project = await _get_owned_project(db, project_id, user)
+    pspec = dict(project.threejs_spec or {})
+    return {
+        "spec": assemble_runtime_spec(project, list(project.shots or []), aspect=aspect),
+        "master_audio_url": pspec.get("master_audio_url"),
+        "audio_features_url": pspec.get("audio_features_url"),
+    }
+
+
+@router.post(
+    "/projects/{project_id}/threejs-asset",
+    summary="上传 Three.js 底座自定义素材（.glb 模型或 2D 角色贴片）",
+    description="需要登录，支持上传 .glb 3D 模型（最大 25 MB）或透明 PNG/WebP 2D 吉祥物贴片（最大 8 MB），返回静态访问 URL。",
+    response_description="上传后的资产 URL",
+)
+async def upload_threejs_asset(
+    project_id: int,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    await _get_owned_project(db, project_id, user)
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in {".glb", ".png", ".webp", ".jpg", ".jpeg"}:
+        raise HTTPException(status_code=400, detail="仅支持 .glb 模型或 PNG/WebP/JPG 图片")
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="上传文件为空")
+    limit = 25 * 1024 * 1024 if suffix == ".glb" else 8 * 1024 * 1024
+    if len(raw) > limit:
+        raise HTTPException(status_code=400, detail="文件超出大小限制")
+    dest = storage.project_dir(project_id) / "threejs_assets" / f"{uuid4().hex[:12]}{suffix}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(raw)
+    return {"url": storage.publish_local(dest), "ext": suffix}
 
 
 @router.post(

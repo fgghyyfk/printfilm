@@ -10,9 +10,11 @@ type MediaSettings = {
 
 const RATIOS = ['9:16', '16:9', '1:1', '4:3', '21:9']
 
-/** New projects use image-to-video; explicit still-image links keep their existing mode. */
+/** New projects use image-to-video; explicit still-image or 3D base links keep their existing mode. */
 export function shortVideoPipelineMode(value?: string | null): PipelineMode {
-  return value === 'image_text' ? 'image_text' : 'full'
+  if (value === 'image_text') return 'image_text'
+  if (value === 'threejs_base') return 'threejs_base'
+  return 'full'
 }
 
 /** Reserve style/subject and continuity slots while accepting legacy catalogs without limits. */
@@ -41,6 +43,25 @@ function selectResolution(model: MediaModelOption | undefined, current: string) 
 
 /** Both stages use reference images; incompatible model parameters cannot start production. */
 export function resolveShortVideoMediaSettings(catalog: MediaModelsCatalog | null, mode: PipelineMode, current: MediaSettings, imageReferenceCount = 2) {
+  if (mode === 'threejs_base') {
+    const threejsRatios = ['9:16', '16:9']
+    const ratio = threejsRatios.includes(current.ratio) ? current.ratio : '9:16'
+    return {
+      imageOptions: [],
+      videoOptions: [],
+      ratios: threejsRatios,
+      imageResolutions: [],
+      videoResolutions: [],
+      imageModel: '',
+      videoModel: '',
+      imageSelectionUnavailable: false,
+      videoSelectionUnavailable: false,
+      imageResolution: '',
+      videoResolution: '',
+      ratio,
+      ready: true,
+    }
+  }
   const imageOptions = referenceModels(catalog?.image_models ?? [], imageReferenceCount)
   const videoOptions = referenceModels(catalog?.video_models ?? [], 2)
   const image = selectModel(imageOptions, current.imageModel, catalog?.defaults.image_model || '')

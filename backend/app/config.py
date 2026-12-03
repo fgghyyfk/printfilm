@@ -163,6 +163,20 @@ class Settings(BaseSettings):
     task_gpu_max_concurrency: int = 2
     # 单用户同时进行中的 GPU 长任务数；各用户的分段轮流进 GPU 队列，一人批量不会堵住别人。
     task_gpu_user_max_concurrency: int = 1
+    # Three.js 科普底座 WebGL 渲染队列并发上限与服务配置
+    task_render_max_concurrency: int = 2
+    task_render_user_max_concurrency: int = 1
+    threejs_renderer_url: str = ""
+    threejs_renderer_api_key: str = ""
+    threejs_render_timeout: float = 900.0
+    threejs_render_poll_interval: float = 3.0
+    # 可选 10.10.1.84 GPU 音频服务地址（空则回退平台 TTS 与本地曲库）
+    threejs_voxcpm_url: str = ""
+    threejs_indextts_url: str = ""
+    threejs_acestep_url: str = ""
+    threejs_audio2face_url: str = ""
+    # Three.js 渲染计费（分/秒，自建算力默认 0）
+    threejs_render_fen_per_sec: int = 0
     # 团队共用生成槽位，不取代单用户与全站上限。
     task_team_max_concurrency: int = 4
     # Selector 每轮并发非阻塞查询上游的上限（类似 NIO select 就绪 channel 批处理）。

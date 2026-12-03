@@ -16,6 +16,14 @@ def _normalize_project_template_id(value: Any) -> Any:
 ProjectTemplateIdOut = Annotated[str, BeforeValidator(_normalize_project_template_id)]
 
 
+def _normalize_json_dict(value: Any) -> dict:
+    """历史库或空 JSON 列返回 None 时统一归一化为空字典。"""
+    return value if isinstance(value, dict) else {}
+
+
+JsonDictOut = Annotated[dict, BeforeValidator(_normalize_json_dict)]
+
+
 # ---- Auth ----
 class RegisterRequest(BaseModel):
     email: EmailStr
@@ -85,6 +93,7 @@ class TemplateOut(BaseModel):
     shot_duration_max: int
     is_premium: bool
     sort_order: int
+    render_engine: str = "media"
 
     model_config = {"from_attributes": True}
 
@@ -97,6 +106,7 @@ class TemplateDetailOut(TemplateOut):
     seedance_config: dict
     audio_config: dict
     subtitle_config: dict
+    threejs_config: JsonDictOut = Field(default_factory=dict)
 
 
 # ---- Shots / Projects ----
@@ -120,6 +130,7 @@ class ShotOut(BaseModel):
     highlights: str = ""
     # privacy=真人拦截后用静图；static=带货静图推拉镜头
     video_skip_reason: str | None = None
+    threejs_scene: JsonDictOut = Field(default_factory=dict)
     status: str
     version: int
 
@@ -166,6 +177,7 @@ class ShotUpdate(BaseModel):
     bgm_mood: str | None = None
     # 数字人：重点文字，「|」分隔
     highlights: str | None = Field(default=None, max_length=256)
+    threejs_scene: dict | None = None
 
 
 class ProjectCreate(BaseModel):
@@ -177,7 +189,8 @@ class ProjectCreate(BaseModel):
     source_type: str = Field(default="theme", pattern="^(theme|script)$")
     source_text: str = Field(min_length=2, max_length=20000)
     resolution_mode: str = Field(default="preview", pattern="^(preview|hd)$")
-    pipeline_mode: str = Field(default="full", pattern="^(full|image_text|avatar)$")
+    pipeline_mode: str = Field(default="full", pattern="^(full|image_text|avatar|threejs_base)$")
+    threejs_spec: dict | None = None
     auto_advance: bool = False
     image_reference_mode: str = Field(default="chain", pattern="^(chain|independent)$")
     output_ratio: str | None = Field(
@@ -205,7 +218,8 @@ class ProjectUpdate(BaseModel):
     source_type: str | None = Field(default=None, pattern="^(theme|script)$")
     source_text: str | None = Field(default=None, min_length=2, max_length=20000)
     template_id: str | None = None
-    pipeline_mode: str | None = Field(default=None, pattern="^(full|image_text|avatar)$")
+    pipeline_mode: str | None = Field(default=None, pattern="^(full|image_text|avatar|threejs_base)$")
+    threejs_spec: dict | None = None
     auto_advance: bool | None = None
     image_reference_mode: str | None = Field(default=None, pattern="^(chain|independent)$")
     output_ratio: str | None = Field(
@@ -252,6 +266,7 @@ class ProjectOut(BaseModel):
     final_video_url: str | None
     resolution_mode: str
     pipeline_mode: str = "full"
+    threejs_spec: JsonDictOut = Field(default_factory=dict)
     auto_advance: bool = False
     image_reference_mode: str = "chain"
     # 商品带货：关联套图 id

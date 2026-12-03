@@ -89,6 +89,10 @@ class Template(Base):
     seedance_config: Mapped[dict] = mapped_column(JSON, default=dict)
     audio_config: Mapped[dict] = mapped_column(JSON, default=dict)
     subtitle_config: Mapped[dict] = mapped_column(JSON, default=dict)
+    # 渲染引擎类型：media（AI 图/视频）| threejs_base（Three.js 3D 科普底座）
+    render_engine: Mapped[str] = mapped_column(String(32), default="media")
+    # Three.js 底座模板配置（allowed_bases / default_theme / default_mascot 等）
+    threejs_config: Mapped[dict] = mapped_column(JSON, default=dict)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_premium: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -113,8 +117,11 @@ class Project(Base):
     resolution_mode: Mapped[str] = mapped_column(String(16), default="preview")  # preview | hd
     # full = 图→视频→配音→合成；image_text = 静图+叠字+配音+Ken Burns（跳过 AI 视频）
     # avatar = 数字人口播：一张半身照 + 逐段配音 → 自建 GPU 对口型视频 → 标题条合成
+    # threejs_base = Three.js 3D 科普底座：JSON 剧本 + 配音/BGM/FFT → Headless WebGL 渲染合成
     # 由用户选择，不由模板锁定
     pipeline_mode: Mapped[str] = mapped_column(String(32), default="full")
+    # Three.js 科普底座项目级配置（series/theme/bpm/bgm/mascot/audio_features_url 等）
+    threejs_spec: Mapped[dict] = mapped_column(JSON, default=dict)
     # 明确授权逐阶段自动预扣；取消时撤销当前链，默认仍逐步确认。
     auto_advance: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     auto_chain_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -211,6 +218,10 @@ class Shot(Base):
     avatar_job_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # 数字人：该段要突出的重点文字，「|」分隔（合成时按口播出现位置弹出）
     highlights: Mapped[str] = mapped_column(String(256), default="")
+    # Three.js 科普底座：单幕 3D 底座配置 JSON（base/theme/kpis/subtitles/config）
+    threejs_scene: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Three.js 渲染服务任务 ID（中断重启后可续查）
+    render_job_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default=ShotStatus.PENDING)
     version: Mapped[int] = mapped_column(Integer, default=1)
 

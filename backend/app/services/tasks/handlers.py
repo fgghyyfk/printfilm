@@ -400,6 +400,12 @@ async def _run_creation_turn(task: TaskRun) -> dict[str, Any] | None:
     return await execute_creation_turn(task)
 
 
+# 执行 Three.js 科普底座离线渲染任务（配音对齐 + WebGL 渲染 + FFmpeg 合成）。
+async def _run_kepu_threejs_render(task: TaskRun) -> dict[str, Any] | None:
+    from app.services.threejs_studio.renderer import render_threejs_task
+    return await render_threejs_task(task)
+
+
 # 确保关键主键字段存在。
 def _require_int(value: int | None, field_name: str) -> int:
     if isinstance(value, int) and value > 0:
@@ -440,6 +446,8 @@ TASK_HANDLERS: dict[tuple[str, str], TaskHandler] = {
     ("kepu", "avatar_auto"): TaskHandler("kepu", "avatar_auto", _run_kepu_avatar_auto),
     ("kepu", "avatar_look"): TaskHandler("kepu", "avatar_look", _noop_ephemeral),
     ("kepu", "avatar_scene"): TaskHandler("kepu", "avatar_scene", _noop_ephemeral),
+    ("kepu", "threejs_plan"): TaskHandler("kepu", "threejs_plan", _noop_ephemeral),
+    ("kepu", "threejs_render"): TaskHandler("kepu", "threejs_render", _run_kepu_threejs_render),
     ("tools", "mock_delay"): TaskHandler("tools", "mock_delay", _run_tools_mock_delay),
 }
 

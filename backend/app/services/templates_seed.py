@@ -17,6 +17,7 @@
 
 from app.services.templates_seed_daihuo import DAIHUO_TEMPLATES
 from app.services.templates_seed_huoke import HUOKE_TEMPLATES
+from app.services.templates_seed_threejs import THREEJS_TEMPLATES
 
 TEMPLATES: list[dict] = [
     {
@@ -824,3 +825,4 @@ TEMPLATES: list[dict] = [
 
 TEMPLATES.extend(HUOKE_TEMPLATES)
 TEMPLATES.extend(DAIHUO_TEMPLATES)
+TEMPLATES.extend(THREEJS_TEMPLATES)

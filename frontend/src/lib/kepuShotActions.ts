@@ -8,6 +8,7 @@ export function kepuBillingPhase(project: {
   pipeline_mode?: string | null
   template_id?: string | null
   ecom_set_id?: number | null
+  threejs_spec?: Record<string, unknown> | null
   shots?: Array<{
     image_url?: string | null
     audio_url?: string | null
@@ -17,6 +18,11 @@ export function kepuBillingPhase(project: {
 }): KepuBillingPhase {
   const shots = project.shots || []
   if (!shots.length) return 'script'
+  if (project.pipeline_mode === 'threejs_base') {
+    const spec = project.threejs_spec || {}
+    const audioReady = Boolean(spec.audio_features_url && spec.master_audio_url)
+    return audioReady ? 'compose' : 'assets'
+  }
   const full = project.pipeline_mode !== 'image_text'
   // 数字人每段要自己的配音；带货动态展示一律后期配音（视频内置口播只在科普 AI 视频模式）
   const separateAudio = !full || project.pipeline_mode === 'avatar' || isDaihuoProject(project)

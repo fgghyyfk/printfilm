@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { Clapperboard, PanelsTopLeft, Video, Mic, ShoppingBag } from 'lucide-react'
+import { Boxes, Clapperboard, PanelsTopLeft, Video, Mic, ShoppingBag } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { SHORT_VIDEO_CREATE_PATH } from '../../lib/shortVideoRoutes'
 import Modal from './Modal'
@@ -51,6 +51,13 @@ export default function CreateChoiceModal({ open, onClose }: Props) {
           </span>
           <strong>{t('create.kepu')}</strong>
           <span className="pf-muted">{t('create.kepuHint')}</span>
+        </button>
+        <button type="button" className="pf-create-choice-card" onClick={() => go('/studio/threejs')}>
+          <span className="pf-ws-product-icon" aria-hidden>
+            <Boxes size={24} strokeWidth={1.6} />
+          </span>
+          <strong>3D 科普底座</strong>
+          <span className="pf-muted">图表/拆解/产线/PK 四套 3D 底座，改参实时预览一键出片</span>
         </button>
         <button type="button" className="pf-create-choice-card" onClick={() => go('/ecom')}>
           <span className="pf-ws-product-icon" aria-hidden>

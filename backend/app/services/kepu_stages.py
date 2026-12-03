@@ -23,6 +23,29 @@ def is_avatar(project: Any) -> bool:
     return (getattr(project, "pipeline_mode", None) or "full") == "avatar"
 
 
+def is_threejs(project: Any) -> bool:
+    """Three.js 3D 科普底座模式：JSON 分镜 + 配音/BGM/FFT → WebGL 渲染合成。"""
+    return (getattr(project, "pipeline_mode", None) or "full") == "threejs_base"
+
+
+def threejs_assets_ready(project: Any) -> bool:
+    """Three.js 音频与频谱特征是否就绪。"""
+    pspec = getattr(project, "threejs_spec", None) or {}
+    if not isinstance(pspec, dict):
+        return False
+    features_url = str(pspec.get("audio_features_url") or "").strip()
+    master_url = str(pspec.get("master_audio_url") or "").strip()
+    if not features_url or not master_url:
+        return False
+    for url in (features_url, master_url):
+        if url.startswith("http://") or url.startswith("https://"):
+            continue
+        p = storage.local_path_from_url(url)
+        if not p or not p.exists():
+            return False
+    return True
+
+
 def shot_image_ready(shot: Any) -> bool:
     """分镜是否已有可用分镜图。"""
     return bool(getattr(shot, "image_url", None) or getattr(shot, "image_ark_url", None))
@@ -61,6 +84,9 @@ def project_audio_ready(project: Any) -> bool:
     # 数字人：每段单独配音（口型对齐该段音频），不认整片旁白
     if is_avatar(project):
         return bool(shots) and all(shot_audio_file_ok(s) for s in shots)
+    # Three.js 科普底座：按母带音频 + FFT 特征 JSON 判定就绪
+    if is_threejs(project):
+        return bool(shots) and threejs_assets_ready(project)
     # full + Seedance 内置口播：assets 阶段不强制外部配音（带货动态展示一律后期配音，不适用）
     from app.services.daihuo.motion import is_daihuo
 
@@ -84,6 +110,8 @@ def resolve_kepu_billing_phase(project: Any) -> str:
     shots = list(getattr(project, "shots", None) or [])
     if not shots:
         return "script"
+    if is_threejs(project):
+        return "compose" if threejs_assets_ready(project) else "assets"
     image_text = _is_image_text(project)
     need_images = any(not shot_image_ready(s) for s in shots)
     need_audio = not project_audio_ready(project)

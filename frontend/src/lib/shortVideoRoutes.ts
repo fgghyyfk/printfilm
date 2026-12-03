@@ -11,10 +11,11 @@ export function legacyStudioEntryPath(params: { project?: string | null; templat
   return `${SHORT_VIDEO_CREATE_PATH}?${query.toString()}`
 }
 
-export function shortVideoCreatePath(templateId?: string): string {
-  return templateId
-    ? `${SHORT_VIDEO_CREATE_PATH}?template=${encodeURIComponent(templateId)}`
-    : SHORT_VIDEO_CREATE_PATH
+export function shortVideoCreatePath(templateId?: string, mode?: string): string {
+  const parts: string[] = []
+  if (templateId) parts.push(`template=${encodeURIComponent(templateId)}`)
+  if (mode) parts.push(`mode=${encodeURIComponent(mode)}`)
+  return parts.length ? `${SHORT_VIDEO_CREATE_PATH}?${parts.join('&')}` : SHORT_VIDEO_CREATE_PATH
 }
 
 /** Existing creation sessions use their recovery route; regular projects open the step editor. */
@@ -25,6 +26,8 @@ export function shortVideoProjectPath(project: {
   pipeline_mode?: string | null
 }): string {
   if (project.creation_session_id) return `/studio/sessions/${project.creation_session_id}?project=${project.id}`
-  if (project.status === 'DRAFT' && project.pipeline_mode === 'image_text') return `/studio/new?project=${project.id}`
+  if (project.status === 'DRAFT' && (project.pipeline_mode === 'image_text' || project.pipeline_mode === 'threejs_base')) {
+    return `/studio/new?project=${project.id}`
+  }
   return project.status === 'DRAFT' ? `/studio/${project.id}/style` : `/studio/${project.id}`
 }

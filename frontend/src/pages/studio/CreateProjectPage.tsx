@@ -8,8 +8,9 @@ import Button from '../../components/ui/Button'
 import Stepper from '../../components/ui/Stepper'
 import { MediaCostNotice } from '../../components/billing/MediaCostNotice'
 import { useMediaModelsCatalog } from '../../hooks/useMediaModelsCatalog'
-import { creationTemplateId } from '../../lib/creationTemplates'
+import { creationTemplateId, DEFAULT_CREATION_TEMPLATE_ID, DEFAULT_THREEJS_TEMPLATE_ID, isThreeJSTemplateId } from '../../lib/creationTemplates'
 import { resolveShortVideoMediaSettings, shortVideoPipelineMode } from '../../lib/shortVideoSettings'
+import { THREEJS_BGM_SOURCES, THREEJS_MASCOT_STYLES, THREEJS_THEMES, THREEJS_TTS_PROVIDERS, type ThreeJSMascotMode, type ThreeJSThemeId } from '../../lib/threejsSpec'
 import { isRunning, kepuSteps } from '../../lib/status'
 import { dialog } from '../../lib/dialog'
 import { useI18n } from '../../i18n'
@@ -24,14 +25,23 @@ function ShortVideoCreatePage() {
   const [params] = useSearchParams()
   const editId = Number(params.get('project')) || null
   const requestedTemplate = creationTemplateId(params.get('template'))
-  const requestedPipelineMode = shortVideoPipelineMode(params.get('mode'))
+  const requestedPipelineMode = isThreeJSTemplateId(params.get('template'))
+    ? 'threejs_base'
+    : shortVideoPipelineMode(params.get('mode'))
   const returnPath = `/studio/new${params.size ? `?${params}` : ''}`
-  const [templates, setTemplates] = useState<Template[]>([])
+  const [mediaTemplates, setMediaTemplates] = useState<Template[]>([])
+  const [threejsTemplates, setThreejsTemplates] = useState<Template[]>([])
   const [voices, setVoices] = useState<VoicePreset[]>([])
   const [project, setProject] = useState<Project | null>(null)
   const [templateId, setTemplateId] = useState(requestedTemplate)
   const [ratio, setRatio] = useState('9:16')
   const [pipelineMode, setPipelineMode] = useState<PipelineMode>(requestedPipelineMode)
+  const [threejsTheme, setThreejsTheme] = useState<ThreeJSThemeId>('cyber_lab')
+  const [threejsMascotMode, setThreejsMascotMode] = useState<ThreeJSMascotMode>('none')
+  const [threejsMascotStyle, setThreejsMascotStyle] = useState<'bot' | 'dr_cube' | 'cat'>('bot')
+  const [threejsTtsProvider, setThreejsTtsProvider] = useState('platform')
+  const [threejsBgmSource, setThreejsBgmSource] = useState('library')
+  const [threejsResolution, setThreejsResolution] = useState<'preview' | 'hd'>('preview')
   const [imageModel, setImageModel] = useState('')
   const [videoModel, setVideoModel] = useState('')
   const [imageResolution, setImageResolution] = useState('')
@@ -65,7 +75,8 @@ function ShortVideoCreatePage() {
       nav(`/auth?next=${encodeURIComponent(returnPath)}`, { replace: true })
       return
     }
-    api.templates().then(rows => { if (!disposed) setTemplates(rows) }).catch(cause => { if (!disposed) setError(cause.message || '模板加载失败') })
+    api.templates().then(rows => { if (!disposed) setMediaTemplates(rows) }).catch(cause => { if (!disposed) setError(cause.message || '模板加载失败') })
+    api.templates('threejs_base').then(rows => { if (!disposed) setThreejsTemplates(rows) }).catch(() => undefined)
     api.voices().then(rows => { if (!disposed) setVoices(rows) }).catch(() => { if (!disposed) setVoiceError(true) })
     return () => { disposed = true }
   }, [nav, editId, returnPath])
@@ -107,6 +118,20 @@ function ShortVideoCreatePage() {
       setTemplateId(creationTemplateId(value.template_id))
       setRatio(value.output_ratio || '9:16')
       setPipelineMode(shortVideoPipelineMode(value.pipeline_mode))
+      if (value.threejs_spec && typeof value.threejs_spec === 'object') {
+        const ts = value.threejs_spec as Record<string, unknown>
+        if (typeof ts.theme === 'string') setThreejsTheme(ts.theme as ThreeJSThemeId)
+        if (typeof ts.tts_provider === 'string') setThreejsTtsProvider(ts.tts_provider)
+        if (typeof ts.bgm_source === 'string') setThreejsBgmSource(ts.bgm_source)
+        const ms = ts.mascot as Record<string, unknown> | undefined
+        if (ms && ms.enabled) {
+          setThreejsMascotMode((String(ms.mode || '3d_builtin') as ThreeJSMascotMode))
+          if (typeof ms.style === 'string') setThreejsMascotStyle(ms.style as 'bot' | 'dr_cube' | 'cat')
+        } else {
+          setThreejsMascotMode('none')
+        }
+      }
+      setThreejsResolution(value.resolution_mode === 'hd' ? 'hd' : 'preview')
       setImageModel(value.image_model || '')
       setVideoModel(value.video_model || '')
       setImageResolution(value.image_resolution || '')
@@ -127,19 +152,42 @@ function ShortVideoCreatePage() {
     return () => { disposed = true }
   }, [editId, requestedTemplate, requestedPipelineMode, nav])
 
-  const selectedTemplate = templates.find(item => item.id === templateId)
+  const isThreeJS = pipelineMode === 'threejs_base'
+  const templates = isThreeJS ? threejsTemplates : mediaTemplates
+  const selectedTemplate = templates.find(item => item.id === templateId) || templates[0]
+
+  function switchPipelineMode(next: PipelineMode) {
+    setPipelineMode(next)
+    if (next === 'threejs_base' && !isThreeJSTemplateId(templateId)) {
+      setTemplateId(DEFAULT_THREEJS_TEMPLATE_ID)
+    } else if (next !== 'threejs_base' && isThreeJSTemplateId(templateId)) {
+      setTemplateId(DEFAULT_CREATION_TEMPLATE_ID)
+    }
+  }
+
   const mediaSettings = resolveShortVideoMediaSettings(mediaCatalog, pipelineMode, { imageModel, videoModel, imageResolution, videoResolution, ratio }, project?.ref_image_url ? 3 : 2)
   const running = Boolean(project && (isRunning(project.status) || project.active_tasks?.some(task => ['pending', 'leased', 'running', 'awaiting_poll', 'awaiting_review', 'cancel_requested'].includes(task.status))))
   const disabled = Boolean(busy || loading || running)
   function payload(text: string, name: string) {
+    const activeTplId = selectedTemplate?.id || templateId
     return {
-      template_id: templateId, title: name.trim().slice(0, 200) || text.trim().slice(0, 30),
+      template_id: activeTplId, title: name.trim().slice(0, 200) || text.trim().slice(0, 30),
       source_type: 'script' as const, source_text: text.trim(),
-      pipeline_mode: pipelineMode, resolution_mode: 'hd' as const,
+      pipeline_mode: pipelineMode, resolution_mode: (isThreeJS ? threejsResolution : 'hd') as 'preview' | 'hd',
       output_ratio: mediaSettings.ratio || ratio, target_duration_sec: duration, voice_id: voice,
-      image_model: mediaSettings.imageModel, video_model: mediaSettings.videoModel,
-      image_resolution: mediaSettings.imageResolution, video_resolution: mediaSettings.videoResolution,
+      image_model: isThreeJS ? '' : mediaSettings.imageModel, video_model: isThreeJS ? '' : mediaSettings.videoModel,
+      image_resolution: isThreeJS ? '' : mediaSettings.imageResolution, video_resolution: isThreeJS ? '' : mediaSettings.videoResolution,
       auto_advance: autoAdvance, image_reference_mode: imageReferenceMode,
+      ...(isThreeJS ? {
+        threejs_spec: {
+          theme: threejsTheme,
+          tts_provider: threejsTtsProvider,
+          bgm_source: threejsBgmSource,
+          mascot: threejsMascotMode === 'none'
+            ? { enabled: false, mode: 'none' }
+            : { enabled: true, mode: threejsMascotMode, style: threejsMascotStyle },
+        },
+      } : {}),
     }
   }
   const draftFields = payload(copy, title)
@@ -276,27 +324,36 @@ function ShortVideoCreatePage() {
           </main>
           <aside className="sv-panel sv-settings">
             <h2>短片设置</h2><p>先用默认设置，也可以按需要调整。</p>
-            <div className="sv-field"><span>成片方式</span><div className="sv-output-modes" role="group" aria-label="成片方式">{([{ id: 'full', label: 'AI 视频', desc: '参考图生图 → 图生视频 → 合成' }, { id: 'image_text', label: '静图成片', desc: '参考图生图 → 图片运镜与配音' }] as const).map(item => <button key={item.id} type="button" className={pipelineMode === item.id ? 'is-selected' : ''} aria-pressed={pipelineMode === item.id} disabled={disabled} onClick={() => setPipelineMode(item.id)}><strong>{item.label}</strong><span>{item.desc}</span>{pipelineMode === item.id && <Check size={14} />}</button>)}</div></div>
+            <div className="sv-field"><span>成片方式</span><div className="sv-output-modes" role="group" aria-label="成片方式">{([{ id: 'full', label: 'AI 视频', desc: '参考图生图 → 图生视频 → 合成' }, { id: 'image_text', label: '静图成片', desc: '参考图生图 → 图片运镜与配音' }, { id: 'threejs_base', label: '3D 科普底座', desc: 'JSON 驱动 3D 实时渲染，无需生图生视频' }] as const).map(item => <button key={item.id} type="button" className={pipelineMode === item.id ? 'is-selected' : ''} aria-pressed={pipelineMode === item.id} disabled={disabled} onClick={() => switchPipelineMode(item.id)}><strong>{item.label}</strong><span>{item.desc}</span>{pipelineMode === item.id && <Check size={14} />}</button>)}</div></div>
             <label className="sv-field"><span>画面比例</span><select value={mediaSettings.ratio} onChange={event => setRatio(event.target.value)} disabled={disabled || !mediaSettings.ratios.length}>{!mediaSettings.ratios.length && <option value="">暂无共同支持的画幅</option>}{mediaSettings.ratios.map(value => <option key={value} value={value}>{value}{value === '9:16' ? ' 竖屏' : value === '16:9' ? ' 横屏' : value === '1:1' ? ' 方形' : ''}</option>)}</select></label>
             <label className="sv-field"><span>目标时长</span><select value={duration} onChange={event => setDuration(Number(event.target.value))} disabled={disabled}>{[...new Set([30, 60, 90, 120, 180, duration])].sort((a, b) => a - b).map(value => <option key={value} value={value}>约 {value} 秒</option>)}</select></label>
-            {pipelineMode === 'image_text' ? <>
+            {(pipelineMode === 'image_text' || isThreeJS) ? <>
               <label className="sv-field"><span>旁白音色</span><select value={voice} onChange={event => setVoice(event.target.value)} disabled={disabled}><option value="">默认普通话音色</option>{voice && !voices.some(item => (item.speaker || item.id) === voice) && <option value={voice}>项目原有音色</option>}{voices.map(item => <option key={item.id} value={item.speaker || item.id}>{item.label}</option>)}</select></label>
               {voiceError && <p className="sv-saved-note">音色列表暂未加载，仍可使用默认配音。</p>}
             </> : <p className="sv-saved-note">视频模型生成旁白与声音。</p>}
+            {isThreeJS ? <>
+              <label className="sv-field"><span>3D 视觉主题</span><select value={threejsTheme} disabled={disabled} onChange={event => setThreejsTheme(event.target.value as ThreeJSThemeId)}>{THREEJS_THEMES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+              <label className="sv-field"><span>吉祥物槽位</span><select value={threejsMascotMode} disabled={disabled} onChange={event => setThreejsMascotMode(event.target.value as ThreeJSMascotMode)}><option value="none">无（极简信息流，默认）</option><option value="3d_builtin">内置 3D 萌宠</option><option value="2d_sprite">2D 透明角色贴片（进入工作台上传）</option></select></label>
+              {threejsMascotMode === '3d_builtin' && <label className="sv-field"><span>3D 萌宠样式</span><select value={threejsMascotStyle} disabled={disabled} onChange={event => setThreejsMascotStyle(event.target.value as 'bot' | 'dr_cube' | 'cat')}>{THREEJS_MASCOT_STYLES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>}
+              <label className="sv-field"><span>配音来源</span><select value={threejsTtsProvider} disabled={disabled} onChange={event => setThreejsTtsProvider(event.target.value)}>{THREEJS_TTS_PROVIDERS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+              <label className="sv-field"><span>BGM 来源</span><select value={threejsBgmSource} disabled={disabled} onChange={event => setThreejsBgmSource(event.target.value)}>{THREEJS_BGM_SOURCES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+              <label className="sv-field"><span>渲染清晰度</span><select value={threejsResolution} disabled={disabled} onChange={event => setThreejsResolution(event.target.value as 'preview' | 'hd')}><option value="preview">标准 720p（渲染快）</option><option value="hd">高清 1080p</option></select></label>
+            </> : <>
             <label className="sv-field"><span>{translateUi("workflow.batchImageReferenceStrategy")}</span><select value={imageReferenceMode} disabled={disabled} onChange={event => setImageReferenceMode(event.target.value as 'chain' | 'independent')}>
               <option value="chain">{translateUi("workflow.continuousPreviousShotDefault")}</option>
               <option value="independent">{translateUi("workflow.independentImageGeneration")}</option>
             </select><small>{translateUi("workflow.independentReferencesLimits")}</small></label>
+            </>}
             <label className="sv-field"><span><input type="checkbox" checked={autoAdvance} disabled={disabled} onChange={event => setAutoAdvance(event.target.checked)} /> {translateUi("workflow.automaticUntilFinished")}</span><small>{translateUi("workflow.automaticPhaseBilling")}</small></label>
-            <details className="sv-model-settings" open={pipelineMode === 'full'}><summary>生成模型与清晰度</summary>
+            {!isThreeJS && <details className="sv-model-settings" open={pipelineMode === 'full'}><summary>生成模型与清晰度</summary>
               <label className="sv-field"><span>参考图生图模型</span><select value={mediaSettings.imageModel} disabled={disabled || !mediaSettings.imageOptions.length} onChange={event => setImageModel(event.target.value)}>{mediaSettings.imageSelectionUnavailable && <option value={mediaSettings.imageModel} disabled>{mediaSettings.imageModel}（当前不可用）</option>}{!mediaSettings.imageOptions.length && !mediaSettings.imageSelectionUnavailable && <option value="">{mediaCatalog ? '暂无可用参考图模型' : '正在加载模型…'}</option>}{mediaSettings.imageOptions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
               <label className="sv-field"><span>图片清晰度</span><select value={mediaSettings.imageResolution} disabled={disabled || !mediaSettings.imageResolutions.length} onChange={event => setImageResolution(event.target.value)}>{!mediaSettings.imageResolutions.length && <option value={mediaSettings.imageResolution}>{mediaSettings.imageResolution || '请选择可用模型'}</option>}{mediaSettings.imageResolutions.map(value => <option key={value} value={value}>{value}</option>)}</select><MediaCostNotice modelId={mediaSettings.imageModel} resolution={mediaSettings.imageResolution} /></label>
               {pipelineMode === 'full' && <><label className="sv-field"><span>图生视频模型</span><select value={mediaSettings.videoModel} disabled={disabled || !mediaSettings.videoOptions.length} onChange={event => setVideoModel(event.target.value)}>{mediaSettings.videoSelectionUnavailable && <option value={mediaSettings.videoModel} disabled>{mediaSettings.videoModel}（当前不可用）</option>}{!mediaSettings.videoOptions.length && !mediaSettings.videoSelectionUnavailable && <option value="">{mediaCatalog ? '暂无可用图生视频模型' : '正在加载模型…'}</option>}{mediaSettings.videoOptions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
                 <label className="sv-field"><span>视频清晰度</span><select value={mediaSettings.videoResolution} disabled={disabled || !mediaSettings.videoResolutions.length} onChange={event => setVideoResolution(event.target.value)}>{!mediaSettings.videoResolutions.length && <option value={mediaSettings.videoResolution}>{mediaSettings.videoResolution || '请选择可用模型'}</option>}{mediaSettings.videoResolutions.map(value => <option key={value} value={value}>{value}</option>)}</select><MediaCostNotice modelId={mediaSettings.videoModel} resolution={mediaSettings.videoResolution} seconds={1} /></label></>}
               {mediaCatalog && !mediaSettings.ready && <p className="sv-model-error" role="status">请重新选择可用模型，生图需支持 {project?.ref_image_url ? 3 : 2} 张参考图{pipelineMode === 'full' ? '，视频需支持 2 张参考图' : ''}，并确认清晰度和画幅。</p>}
-            </details>
-            <div className="sv-setting-summary"><Clapperboard size={17} /><div><strong>{selectedTemplate?.name || '3D 动画'}</strong><span>{pipelineMode === 'full' ? '图生视频' : '图片运镜'} · 普通话旁白 · 中文字幕</span><span>使用画风参考图，并参考前镜画面保持一致。</span></div></div>
-            <div className="sv-workflow-hint"><Clock3 size={17} /><p>{pipelineMode === 'full' ? '确认分镜后先生成参考图画面，再将图片逐镜生成为视频，检查镜头后合成成片。' : '检查分镜后生成图片和配音，素材准备好后再合成视频。'}</p></div>
+            </details>}
+            <div className="sv-setting-summary"><Clapperboard size={17} /><div><strong>{selectedTemplate?.name || (isThreeJS ? '3D 硬核科普混切' : '3D 动画')}</strong><span>{isThreeJS ? 'Three.js 3D 实时渲染' : pipelineMode === 'full' ? '图生视频' : '图片运镜'} · 普通话旁白 · 中文字幕</span><span>{isThreeJS ? '支持浏览器 60fps 实时预览，零生图/生视频成本。' : '使用画风参考图，并参考前镜画面保持一致。'}</span></div></div>
+            <div className="sv-workflow-hint"><Clock3 size={17} /><p>{pipelineMode === 'full' ? '确认分镜后先生成参考图画面，再将图片逐镜生成为视频，检查镜头后合成成片。' : '检查分镜后生成图片和配音，素材准备好后再合成视频。'} 需要数据图表、3D 结构拆解或 PK 舞台？试试 <Link to="/studio/threejs">3D 科普底座工作台</Link>。</p></div>
           </aside>
         </div>
       </>}

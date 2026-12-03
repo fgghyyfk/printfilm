@@ -10,7 +10,16 @@ if TYPE_CHECKING:
 
 
 CREATION_TEMPLATE_IDS = ("anim_3d", "soft_anime", "kids_flat", "ink_guofeng")
+THREEJS_TEMPLATE_IDS = (
+    "threejs_hybrid",
+    "threejs_charts",
+    "threejs_anatomy",
+    "threejs_pipeline",
+    "threejs_pk",
+)
+ALLOWED_CREATION_TEMPLATE_IDS = CREATION_TEMPLATE_IDS + THREEJS_TEMPLATE_IDS
 DEFAULT_CREATION_TEMPLATE_ID = CREATION_TEMPLATE_IDS[0]
+DEFAULT_THREEJS_TEMPLATE_ID = THREEJS_TEMPLATE_IDS[0]
 
 _PUBLIC_PRESENTATION = {
     "anim_3d": ("3D 动画", "圆润的三维角色与柔和光影，适合知识讲解和故事短片。", ["3D", "动画"]),

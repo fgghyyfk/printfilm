@@ -1,0 +1,201 @@
+/** Three.js 科普底座工作台 API 客户端（支持 12 套底座、风格类型、分类、搭配组合与风格配置）。 */
+import { API_BASE, createJsonRequester } from './client'
+
+const request = createJsonRequester()
+
+export type ThreejsBaseId =
+  | 'knowledge_charts'
+  | 'stage_pk'
+  | 'exploded_anatomy'
+  | 'micro_particles'
+  | 'orbit_ecosystem'
+  | 'factory_pipeline'
+  | 'globe_route'
+  | 'timeline_evolution'
+  | 'cartoon_island'
+  | 'cartoon_classroom'
+  | 'cartoon_town'
+  | 'cartoon_versus'
+
+export type ThreejsMascotMode = 'none' | '2d_sprite' | 'procedural'
+
+/** 底座一级风格类型：卡通微缩风 / 科技信息流 */
+export type ThreejsStyleGroupId = 'cartoon' | 'tech'
+
+export interface ThreejsStyleGroup {
+  id: ThreejsStyleGroupId
+  name: string
+  badge: string
+  desc: string
+}
+
+export interface ThreejsBaseCategory {
+  id: string
+  name: string
+}
+
+export interface ThreejsStyleTone {
+  id: string
+  name: string
+  desc: string
+}
+
+export interface ThreejsComboPreset {
+  id: string
+  name: string
+  desc: string
+  base_ids: ThreejsBaseId[]
+  style_group?: ThreejsStyleGroupId
+}
+
+export interface ThreejsKpiItem {
+  label: string
+  from?: number
+  to: number
+  decimals?: number
+  prefix?: string
+  suffix?: string
+  badge?: string
+  note?: string
+}
+
+export interface ThreejsSceneSpec {
+  id: string
+  base: ThreejsBaseId
+  theme?: string
+  stepLabel?: string
+  title: string
+  subtitle?: string
+  start?: number
+  duration: number
+  kpis?: ThreejsKpiItem[]
+  subtitles?: Array<{ text: string; start?: number; end?: number }>
+  config: Record<string, unknown>
+}
+
+export interface ThreejsBaseMeta {
+  id: ThreejsBaseId
+  category: string
+  /** 一级风格类型（旧数据缺省视为 tech） */
+  style_group?: ThreejsStyleGroupId
+  name: string
+  tag: string
+  description: string
+  default_theme: string
+  thumbnail?: string
+  sample_scene?: ThreejsSceneSpec
+}
+
+export interface ThreejsThemeMeta {
+  id: string
+  name: string
+  primary: string
+  secondary: string
+}
+
+export interface ThreejsMascotModeMeta {
+  id: ThreejsMascotMode
+  name: string
+  desc: string
+}
+
+export interface ThreejsSpec {
+  series: string
+  theme: string
+  aspect: '9:16' | '16:9'
+  fps: number
+  bpm?: number
+  total_duration?: number
+  scenes: ThreejsSceneSpec[]
+}
+
+export interface ThreejsPresetItem {
+  id: string
+  name: string
+  summary: string
+  spec: ThreejsSpec
+}
+
+export interface ThreejsCatalog {
+  /** 一级风格类型（先选类型，再选底座）；旧后端可能缺省 */
+  style_groups?: ThreejsStyleGroup[]
+  categories: ThreejsBaseCategory[]
+  bases: ThreejsBaseMeta[]
+  combos: ThreejsComboPreset[]
+  style_tones: ThreejsStyleTone[]
+  themes: ThreejsThemeMeta[]
+  mascot_modes: ThreejsMascotModeMeta[]
+  presets: ThreejsPresetItem[]
+  studio_url: string
+}
+
+export interface ThreejsRenderTask {
+  task_id: number
+  status: string
+  progress: number
+  stage: string
+  error_message?: string | null
+  title: string
+  aspect: '9:16' | '16:9'
+  duration?: number | null
+  video_url?: string | null
+  cover_url?: string | null
+  spec_url?: string | null
+  synced_spec?: ThreejsSpec | null
+  created_at?: string | null
+  finished_at?: string | null
+}
+
+/** 将后端 /static 相对地址解析为完整可访问地址。 */
+export function resolveThreejsUrl(url?: string | null): string {
+  if (!url) return ''
+  if (/^https?:\/\//i.test(url)) return url
+  return `${API_BASE}${url.startsWith('/') ? url : `/${url}`}`
+}
+
+/** 获取可用 Three.js 科普底座、分类、推荐组合、风格、主题与预设目录。 */
+export function getThreejsCatalog(): Promise<ThreejsCatalog> {
+  return request<ThreejsCatalog>('/api/threejs/catalog')
+}
+
+/**
+ * 调用平台 LLM 按选题与表达风格规划结构化 3D 科普分镜 JSON。
+ * base_ids 为空（或省略）时由后端按 scene_count（1~8）自动推荐每幕底座。
+ */
+export function planThreejsSpec(body: {
+  topic: string
+  source_mode: 'idea' | 'copy'
+  style_tone: string
+  scene_count?: number
+  base_ids?: ThreejsBaseId[]
+  theme: string
+  aspect: '9:16' | '16:9'
+  mascot_mode: ThreejsMascotMode
+  mascot_image_url?: string
+}): Promise<{ task_id: number; spec: ThreejsSpec; used_fallback: boolean }> {
+  return request('/api/threejs/plan', { method: 'POST', body: JSON.stringify(body) })
+}
+
+/** 提交 Three.js 科普底座异步渲染任务。 */
+export function submitThreejsRender(body: {
+  spec: ThreejsSpec
+  aspect: '9:16' | '16:9'
+  fps: number
+  voice_id: string
+  tts_provider?: 'auto' | 'local_indextts' | 'none'
+  bgm_mode?: 'auto' | 'acestep' | 'none'
+  mascot_mode?: ThreejsMascotMode
+  mascot_image_url?: string
+}): Promise<ThreejsRenderTask> {
+  return request('/api/threejs/render', { method: 'POST', body: JSON.stringify(body) })
+}
+
+/** 查询单个 Three.js 渲染任务状态。 */
+export function getThreejsTask(taskId: number): Promise<ThreejsRenderTask> {
+  return request<ThreejsRenderTask>(`/api/threejs/tasks/${taskId}`)
+}
+
+/** 查询用户最近的 Three.js 科普渲染记录。 */
+export function listThreejsHistory(limit = 10): Promise<{ items: ThreejsRenderTask[] }> {
+  return request<{ items: ThreejsRenderTask[] }>(`/api/threejs/history?limit=${limit}`)
+}

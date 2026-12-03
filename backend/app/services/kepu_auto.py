@@ -118,6 +118,7 @@ async def complete_auto_stage(db, task: TaskRun, result: dict) -> None:
                 child = await create_task(db, user, TaskCreateRequest(
                     domain="kepu", task_type="project_compose_only" if next_phase == "compose" else "project_pipeline",
                     project_id=project.id, payload={"project_id": project.id, "phase": next_phase,
+                                                   "pipeline_mode": project.pipeline_mode or "full",
                                                    "auto_chain_id": chain, "auto_parent_task_id": task.id},
                     dedupe_key=f"kepu:auto:{task.id}", targets=[TaskTargetBind(target_type="project", target_id=project.id)],
                 ), commit=False, prepared_estimate_fen=estimate)

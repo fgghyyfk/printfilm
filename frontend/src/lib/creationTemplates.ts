@@ -8,7 +8,20 @@ export const CREATION_TEMPLATE_IDS = [
   'ink_guofeng',
 ] as const
 
+export const THREEJS_TEMPLATE_IDS = [
+  'threejs_hybrid',
+  'threejs_charts',
+  'threejs_anatomy',
+  'threejs_pipeline',
+  'threejs_pk',
+] as const
+
 export const DEFAULT_CREATION_TEMPLATE_ID = CREATION_TEMPLATE_IDS[0]
+export const DEFAULT_THREEJS_TEMPLATE_ID = THREEJS_TEMPLATE_IDS[0]
+
+export function isThreeJSTemplateId(id?: string | null): boolean {
+  return THREEJS_TEMPLATE_IDS.some((candidate) => candidate === id)
+}
 
 const PRESENTATION = {
   anim_3d: {
@@ -34,6 +47,7 @@ const PRESENTATION = {
 }
 
 export function creationTemplateId(id?: string | null): string {
+  if (isThreeJSTemplateId(id)) return id!
   return CREATION_TEMPLATE_IDS.find((candidate) => candidate === id)
     ?? DEFAULT_CREATION_TEMPLATE_ID
 }

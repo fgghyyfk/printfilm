@@ -7,6 +7,7 @@ import type { Project, Shot, Template } from '../../api'
 import AppShell from '../../components/layout/AppShell'
 import Stepper from '../../components/ui/Stepper'
 import ImageTextStoryboard from './ImageTextStoryboard'
+import ThreeJSStoryboard from './ThreeJSStoryboard'
 import {
   IconChevronLeft,
   IconDownload,
@@ -236,7 +237,8 @@ export default function StoryboardPage() {
       extra_prompt: (project.extra_prompt || '').trim() || promptDefaults?.extra_prompt || '',
     }
   }, [project, promptDefaults])
-  const isFullPipeline = project?.pipeline_mode !== 'image_text'
+  const isThreeJS = project?.pipeline_mode === 'threejs_base'
+  const isFullPipeline = project?.pipeline_mode !== 'image_text' && !isThreeJS
   /**
    * Full pipeline: need AI videos before compose.
    * VIDEO_READY+ means video stage finished (incl. privacy skips without video_url).
@@ -755,7 +757,25 @@ export default function StoryboardPage() {
 
   return (
     <AppShell active="studio" wide>
-      {!isFullPipeline ? <>
+      {isThreeJS ? <>
+        {error ? <BillingErrorNotice message={error} /> : null}
+        {project.error_msg ? <p className="pf-error">{project.error_msg}</p> : null}
+        <ThreeJSStoryboard
+          key={project.id}
+          project={project}
+          template={template}
+          busy={busy}
+          running={running}
+          onBack={() => nav('/history')}
+          onSettings={() => nav(`/studio/new?project=${project.id}`)}
+          onGenerate={() => void continueGenerate()}
+          onCompose={() => void composeOnly()}
+          onCancel={() => void cancelGenerate()}
+          onRestart={() => void restartGenerate()}
+          onDownload={() => void downloadFinal()}
+          onProjectChange={setProject}
+        />
+      </> : !isFullPipeline ? <>
         {error ? <BillingErrorNotice message={error} /> : null}
         {project.error_msg ? <p className="pf-error">{project.error_msg}</p> : null}
         <ImageTextStoryboard

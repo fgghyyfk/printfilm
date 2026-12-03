@@ -8,7 +8,7 @@ import { curatedCreationTemplates } from './lib/creationTemplates'
 /** 科普、账号和计费 API 共用 JSON 传输层。 */
 const request = createJsonRequester()
 
-export type PipelineMode = 'full' | 'image_text' | 'avatar'
+export type PipelineMode = 'full' | 'image_text' | 'avatar' | 'threejs_base'
 
 /** 数字人引擎：空串表示用后台默认 */
 export type AvatarEngine = '' | 'infinitetalk' | 'longcat'
@@ -43,6 +43,14 @@ export type Template = {
   shot_duration_max: number
   is_premium: boolean
   sort_order: number
+  render_engine?: 'media' | 'threejs_base' | string
+  threejs_config?: {
+    allowed_bases?: string[]
+    default_theme?: string
+    default_mascot?: Record<string, unknown>
+    default_bgm_source?: string
+    default_tts_provider?: string
+  }
   style_prefix?: string
   negative_prompt?: string
   llm_system_addon?: string
@@ -111,6 +119,7 @@ export type Shot = {
   highlights?: string
   /** static=带货静图推拉；privacy=真人拦截后用静图 */
   video_skip_reason?: string | null
+  threejs_scene?: Record<string, unknown>
   status: string
   version: number
 }
@@ -153,6 +162,7 @@ export type Project = {
   auto_advance?: boolean
   image_reference_mode?: 'chain' | 'independent'
   pipeline_mode?: PipelineMode
+  threejs_spec?: Record<string, unknown>
   output_ratio?: string
   voice_id?: string
   character_bible?: string
@@ -404,11 +414,27 @@ export const api = {
       throw new Error(apiErrorMessage(detail, response.statusText) || translateUi("workflow.couldNotUploadTheAvatar"))
     })
   },
-  templates() {
+  templates(engine?: 'media' | 'threejs_base' | 'all') {
+    if (engine) {
+      return request<Template[]>(`/api/templates?engine=${encodeURIComponent(engine)}`)
+    }
     return request<Template[]>('/api/templates').then(curatedCreationTemplates)
   },
   getTemplate(id: string) {
     return request<Template>(`/api/templates/${encodeURIComponent(id)}`)
+  },
+  getThreeJSSpec(projectId: number, aspect?: '9:16' | '16:9') {
+    const q = aspect ? `?aspect=${encodeURIComponent(aspect)}` : ''
+    return request<{
+      spec: Record<string, unknown>
+      master_audio_url?: string | null
+      audio_features_url?: string | null
+    }>(`/api/projects/${projectId}/threejs-spec${q}`)
+  },
+  uploadThreeJSAsset(projectId: number, file: File) {
+    return uploadFile<{ url: string; ext: string }>(`/api/projects/${projectId}/threejs-asset`, file, (response, detail) => {
+      throw new Error(apiErrorMessage(detail, response.statusText) || '素材上传失败')
+    })
   },
   createProject(body: {
     template_id: string
@@ -418,6 +444,7 @@ export const api = {
     target_duration_sec?: number
     resolution_mode?: 'preview' | 'hd'
     pipeline_mode?: PipelineMode
+    threejs_spec?: Record<string, unknown>
     auto_advance?: boolean
     image_reference_mode?: 'chain' | 'independent'
     output_ratio?: string
@@ -441,6 +468,7 @@ export const api = {
       target_duration_sec?: number
       template_id?: string
       pipeline_mode?: PipelineMode
+      threejs_spec?: Record<string, unknown>
       auto_advance?: boolean
       image_reference_mode?: 'chain' | 'independent'
       output_ratio?: string

@@ -230,6 +230,11 @@ def _is_avatar(project: Project) -> bool:
     return (getattr(project, "pipeline_mode", None) or "full") == "avatar"
 
 
+def _is_threejs(project: Project) -> bool:
+    """Three.js 3D 科普底座模式（分镜/音频/渲染见 services/threejs/）。"""
+    return (getattr(project, "pipeline_mode", None) or "full") == "threejs_base"
+
+
 async def _project_is_avatar(project_id: int) -> bool:
     """按 id 判断项目是否为数字人口播模式。"""
     async with AsyncSessionLocal() as db:
@@ -237,9 +242,16 @@ async def _project_is_avatar(project_id: int) -> bool:
         return bool(project and _is_avatar(project))
 
 
+async def _project_is_threejs(project_id: int) -> bool:
+    """按 id 判断项目是否为 Three.js 科普底座模式。"""
+    async with AsyncSessionLocal() as db:
+        project = await db.get(Project, project_id)
+        return bool(project and _is_threejs(project))
+
+
 def _kepu_seedance_native_audio(project: Project | None = None) -> bool:
     """科普 full：Seedance 视频内置口播，不走外部 TTS（带货动态展示一律后期配音）。"""
-    if project is not None and (_is_image_text(project) or _is_avatar(project) or _is_daihuo(project)):
+    if project is not None and (_is_image_text(project) or _is_avatar(project) or _is_threejs(project) or _is_daihuo(project)):
         return False
     return bool(getattr(get_settings(), "kepu_seedance_native_audio", True))
 
@@ -248,7 +260,7 @@ def _kepu_seedance_sfx_audio(project: Project | None = None) -> bool:
     """科普 full 回退：Seedance 只要操作音效，口播改后期 TTS。"""
     if _kepu_seedance_native_audio(project):
         return False
-    if project is not None and (_is_image_text(project) or _is_avatar(project) or _is_daihuo(project)):
+    if project is not None and (_is_image_text(project) or _is_avatar(project) or _is_threejs(project) or _is_daihuo(project)):
         return False
     return bool(get_settings().kepu_seedance_sfx_audio)
 
@@ -439,15 +451,16 @@ async def _resume_plan(project_id: int) -> tuple[bool, bool, bool, bool]:
         if not project or not project.shots:
             return False, False, False, False
         image_text = _is_image_text(project)
+        threejs = _is_threejs(project)
         shots = list(project.shots)
-        has_images = all(shot_image_ready(s) for s in shots)
+        has_images = True if threejs else all(shot_image_ready(s) for s in shots)
         # 与计费 resolve_kepu_billing_phase 共用旁白就绪规则
         has_audio = project_audio_ready(project)
         has_videos = all(shot_video_ready(s) for s in shots)
         skip_script = len(shots) > 0
         skip_assets = has_images and has_audio
-        skip_videos = image_text or has_videos
-        return image_text, skip_script, skip_assets, skip_videos
+        skip_videos = image_text or threejs or has_videos
+        return (image_text or threejs), skip_script, skip_assets, skip_videos
 
 
 @storage.without_intermediate_oss
@@ -815,6 +828,12 @@ async def _write_storyboard(project_id: int) -> None:
         await build_daihuo_shots(project_id)
         await publish_progress(project_id, {"event": "progress", "stage": "SCRIPT_READY", "percent": 15})
         return
+    if await _project_is_threejs(project_id):
+        from app.services.threejs.storyboard import write_threejs_storyboard
+
+        await write_threejs_storyboard(project_id)
+        await publish_progress(project_id, {"event": "progress", "stage": "SCRIPT_READY", "percent": 15})
+        return
     if await _project_is_avatar(project_id):
         from app.services import avatar_ai
 
@@ -1038,7 +1057,12 @@ def _db_write_lock() -> asyncio.Lock:
 
 
 async def _parallel_image_and_audio(project_id: int) -> None:
-    """逐镜出图（后镜参考上一镜静帧），同时整片连贯配音。数字人模式改为逐段配音。"""
+    """逐镜出图（后镜参考上一镜静帧），同时整片连贯配音。数字人与 Three.js 底座各自走专用素材阶段。"""
+    if await _project_is_threejs(project_id):
+        from app.services.threejs.audio import prepare_threejs_assets
+
+        await prepare_threejs_assets(project_id)
+        return
     if await _project_is_avatar(project_id):
         from app.services.kepu_avatar import prepare_assets
 
@@ -1310,6 +1334,8 @@ async def _parallel_videos(project_id: int) -> None:
     """按镜序逐个出视频；后镜参考上一镜尾帧。数字人模式改为逐段对口型；带货只出动态镜头、不串尾帧。"""
     from app.services.kepu_stages import VIDEO_SKIP_REASON_PRIVACY, VIDEO_SKIP_REASON_STATIC
 
+    if await _project_is_threejs(project_id):
+        return
     if await _project_is_avatar(project_id):
         from app.services.kepu_avatar import generate_videos
 
@@ -1598,6 +1624,11 @@ async def _parallel_videos(project_id: int) -> None:
 async def _compose_stage(project_id: int) -> None:
     # 已取消的项目不能再为隐私镜补配音（付费 TTS），先查取消再补。
     await _ensure_not_cancelled(project_id)
+    if await _project_is_threejs(project_id):
+        from app.services.threejs.renderer_client import compose_threejs_video
+
+        await compose_threejs_video(project_id)
+        return
     # 历史隐私镜也必须有本镜旁白，不能拿共享整片音轨误配到单镜。
     async with AsyncSessionLocal() as db:
         privacy_ids = (await db.execute(select(Shot.id).where(Shot.project_id == project_id, Shot.video_skip_reason == "privacy"))).scalars().all()
@@ -1895,6 +1926,8 @@ async def regen_shot_image(project_id: int, shot_id: int) -> None:
 @storage.without_intermediate_oss
 async def regen_shot_video(project_id: int, shot_id: int) -> None:
     """重绘单镜视频；后镜参考上一镜尾帧。"""
+    if await _project_is_threejs(project_id):
+        raise ValueError("3D 科普底座无需生成 AI 视频，请直接重新合成成片")
     if await _project_is_avatar(project_id):
         from app.services.kepu_avatar import regen_segment_video
 
@@ -2011,6 +2044,11 @@ async def regen_shot_audio(project_id: int, shot_id: int, *, extra_shot_ids: lis
 
     extra_shot_ids：数字人批量重配音时一并重做的段；整片配音本来就覆盖全部镜头，无需使用。
     """
+    if await _project_is_threejs(project_id):
+        from app.services.threejs.audio import prepare_threejs_assets
+
+        await prepare_threejs_assets(project_id)
+        return
     if await _project_is_avatar(project_id):
         from app.services.kepu_avatar import regen_segment_audio
 
@@ -2067,6 +2105,17 @@ async def regen_shot_audio(project_id: int, shot_id: int, *, extra_shot_ids: lis
 @storage.without_intermediate_oss
 async def regen_project_audio_and_compose(project_id: int) -> None:
     """Force continuous re-TTS with current voice, then compose."""
+    if await _project_is_threejs(project_id):
+        from app.services.threejs.audio import prepare_threejs_assets
+        from app.services.threejs.renderer_client import compose_threejs_video
+
+        await prepare_threejs_assets(project_id)
+        await compose_threejs_video(project_id)
+        await publish_progress(
+            project_id,
+            {"event": "done", "percent": 100, "video_url": await _final_url(project_id)},
+        )
+        return
     if await _project_is_avatar(project_id):
         raise ValueError("数字人口播换配音后各段口型需重新生成：请逐段「重新配音」后再生成视频")
     await _set_status(project_id, ProjectStatus.AUDIOING, 80, "AUDIOING")

@@ -47,6 +47,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-printfilm}:${POSTGRES_PASSWORD:-change-me-strong-db-password}@postgres:5432/${POSTGRES_DB:-printfilm}
       DATABASE_URL_SYNC: postgresql+psycopg2://${POSTGRES_USER:-printfilm}:${POSTGRES_PASSWORD:-change-me-strong-db-password}@postgres:5432/${POSTGRES_DB:-printfilm}
       REDIS_URL: redis://redis:6379/0
+      THREEJS_RENDERER_URL: ${THREEJS_RENDERER_URL:-http://renderer:8196}
     volumes:
       - printfilm_media:/app/static/generated
     depends_on:
@@ -68,6 +69,34 @@ services:
       start_period: 40s
     ports:
       - "8000:8000"
+
+  renderer:
+    image: printfilm-renderer:latest
+    build:
+      context: ./renderer
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      RENDERER_PORT: 8196
+      RENDER_MAX_CONCURRENCY: ${RENDER_MAX_CONCURRENCY:-2}
+      RENDER_GL_BACKEND: ${RENDER_GL_BACKEND:-swiftshader}
+      RENDERER_STATIC_ROOT: /app/static
+    volumes:
+      - printfilm_media:/app/static/generated
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8196/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    ports:
+      - "8196:8196"
 
   web:
     image: printfilm-web:latest

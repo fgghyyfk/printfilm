@@ -1,0 +1,16 @@
+{
+  "name": "printfilm-threejs-renderer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PRINTFILM Three.js Popular-Science Base Engine & Headless WebGL Render Service",
+  "scripts": {
+    "start": "node server.mjs",
+    "render": "node scripts/render.mjs",
+    "preview": "node scripts/render.mjs --serve"
+  },
+  "dependencies": {
+    "puppeteer-core": "^25.19.0",
+    "three": "^0.187.0"
+  }
+}

@@ -2,24 +2,34 @@
 
 from typing import Literal
 
-QueueType = Literal["text", "image", "video", "gpu"]
-QUEUE_TYPES: tuple[QueueType, ...] = ("text", "image", "video", "gpu")
-QUEUE_LABELS = {"text": "音频与其他", "image": "图片", "video": "视频", "gpu": "数字人 GPU"}
+QueueType = Literal["text", "image", "video", "gpu", "render"]
+QUEUE_TYPES: tuple[QueueType, ...] = ("text", "image", "video", "gpu", "render")
+QUEUE_LABELS = {"text": "音频与其他", "image": "图片", "video": "视频", "gpu": "数字人 GPU", "render": "3D 渲染"}
 
 
 def task_queue(task_type: str, payload: dict | None = None) -> QueueType:
     # 数字人对口型单条要跑 1–3 小时，走独立 GPU 队列，不占普通视频槽位
     if task_type == "avatar_auto":
         return "gpu"
+    body = payload or {}
     if task_type == "project_pipeline":
-        phase = (payload or {}).get("phase")
-        if phase == "videos" and (payload or {}).get("pipeline_mode") == "avatar":
+        phase = body.get("phase")
+        mode = body.get("pipeline_mode")
+        if phase == "videos" and mode == "avatar":
             return "gpu"
+        if phase == "compose" and mode == "threejs_base":
+            return "render"
+        if phase == "assets" and mode == "threejs_base":
+            return "text"
         if phase == "assets":
             return "image"
         if phase in {"videos", "compose", "produce"}:
             return "video"
-    if task_type == "project_compose_only" or "video" in task_type:
+    if task_type == "project_compose_only":
+        if body.get("pipeline_mode") == "threejs_base":
+            return "render"
+        return "video"
+    if "video" in task_type:
         return "video"
     if "image" in task_type:
         return "image"
@@ -29,14 +39,18 @@ def task_queue(task_type: str, payload: dict | None = None) -> QueueType:
 def queue_capacity(settings, queue: str) -> int:
     if queue == "gpu":
         return max(1, int(getattr(settings, "task_gpu_max_concurrency", 2)))
+    if queue == "render":
+        return max(1, int(getattr(settings, "task_render_max_concurrency", 2)))
     value = getattr(settings, f"task_queue_{queue}_concurrency", None)
     return max(1, int(value if value is not None else settings.task_runtime_max_concurrency))
 
 
 def queue_user_limit(settings, queue: str) -> int:
-    """单用户在某条队列里同时进行中的任务上限；GPU 队列单独配置，让各用户的分段轮流进 GPU。"""
+    """单用户在某条队列里同时进行中的任务上限；GPU/3D渲染队列单独配置，避免单人批量堵住他人。"""
     if queue == "gpu":
         return max(1, int(getattr(settings, "task_gpu_user_max_concurrency", 1)))
+    if queue == "render":
+        return max(1, int(getattr(settings, "task_render_user_max_concurrency", 1)))
     return max(1, int(settings.task_user_max_concurrency))
 
 

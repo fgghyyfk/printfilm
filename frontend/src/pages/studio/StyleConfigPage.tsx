@@ -101,7 +101,7 @@ export default function StyleConfigPage() {
     api.voices().then(setVoices)
     Promise.all([api.templates(), api.getProject(projectId)])
       .then(async ([list, p]) => {
-        if (p.pipeline_mode === 'image_text') {
+        if (p.pipeline_mode === 'image_text' || p.pipeline_mode === 'threejs_base') {
           nav(`/studio/new?project=${p.id}`, { replace: true })
           return
         }
