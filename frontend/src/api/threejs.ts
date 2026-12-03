@@ -1,4 +1,4 @@
-/** Three.js 科普底座工作台 API 客户端（支持 12 套底座、风格类型、分类、搭配组合与风格配置）。 */
+/** Three.js 科普底座工作台 API 客户端（支持 18 套底座、3 种风格类型、分类、搭配组合、1~6 年级数学课与风格配置）。 */
 import { API_BASE, createJsonRequester } from './client'
 
 const request = createJsonRequester()
@@ -16,11 +16,17 @@ export type ThreejsBaseId =
   | 'cartoon_classroom'
   | 'cartoon_town'
   | 'cartoon_versus'
+  | 'math_tenframe'
+  | 'math_array_grid'
+  | 'math_bar_model'
+  | 'math_fraction_pie'
+  | 'math_geometry_net'
+  | 'math_balance_scale'
 
 export type ThreejsMascotMode = 'none' | '2d_sprite' | 'procedural'
 
-/** 底座一级风格类型：卡通微缩风 / 科技信息流 */
-export type ThreejsStyleGroupId = 'cartoon' | 'tech'
+/** 底座一级风格类型：小学数学动画解法 / 卡通微缩风 / 科技信息流 */
+export type ThreejsStyleGroupId = 'math_edu' | 'cartoon' | 'tech'
 
 export interface ThreejsStyleGroup {
   id: ThreejsStyleGroupId
@@ -113,6 +119,10 @@ export interface ThreejsPresetItem {
   id: string
   name: string
   summary: string
+  /** 预设所属分组：'math_edu' 为小学数学课程，缺省为综合科普示例 */
+  group?: string
+  /** 年级徽章（一年级 ~ 六年级），仅数学课程有 */
+  grade?: string
   spec: ThreejsSpec
 }
 

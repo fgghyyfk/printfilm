@@ -1,11 +1,12 @@
 /**
- * 12 底座可视化选择弹窗（居中宽屏大弹窗）：
- * Step A 先选底座类型（卡通微缩风 / 科技信息流 / 全部）→ Step B 再选底座（科技与全部可按二级分类细分）。
+ * 18 底座可视化选择弹窗（居中宽屏大弹窗）：
+ * Step A 先选底座类型（小学数学动画解法 / 卡通微缩风 / 科技信息流 / 全部）→
+ * Step B 再选底座（仅科技与全部可按二级分类细分，数学与卡通类型不显示无关二级分类）。
  * 左侧 2 列 16:9 封面大卡片，右侧弹窗内嵌实时 3D 试看（studio.html?preview=1 等比缩放 iframe），
  * 底部「确认选用当前底座」。整片统一与单幕更换共用本组件，由 title/currentBaseId 区分语义。
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Box, Check, Cpu, Eye, Layers, Play, RotateCcw, Sparkles, X } from 'lucide-react'
+import { Box, Check, Cpu, Eye, GraduationCap, Layers, Play, RotateCcw, Sparkles, X } from 'lucide-react'
 import {
   resolveThreejsUrl,
   type ThreejsBaseCategory,
@@ -18,8 +19,18 @@ import type { StudioAspect } from './threejsStudioModel'
 import { useBasePickerPreview } from './useBasePickerPreview'
 import './threejsBasePicker.css'
 
-/** Step A 取值：两种风格类型或全部 */
+/** Step A 取值：三种风格类型或全部 */
 type GroupFilter = ThreejsStyleGroupId | 'all'
+
+/** Step A 风格类型展示顺序 */
+const GROUP_ORDER: ThreejsStyleGroupId[] = ['math_edu', 'cartoon', 'tech']
+
+/** 封面角标上的风格类型短名 */
+const GROUP_CHIP: Record<ThreejsStyleGroupId, string> = {
+  math_edu: '小学数学',
+  cartoon: '卡通微缩风',
+  tech: '科技信息流',
+}
 
 interface Props {
   open: boolean
@@ -43,14 +54,16 @@ interface Props {
 
 /** 旧目录缺少 style_groups 时的兜底文案 */
 const FALLBACK_GROUPS: ThreejsStyleGroup[] = [
+  { id: 'math_edu', name: '小学数学动画解法', badge: '1~6年级 / 3D演练', desc: '十格阵、乘法方阵、线段图、分数切分、几何割补与天平方程，同分类多底座串讲 1~6 年级数学' },
   { id: 'cartoon', name: '卡通微缩风', badge: 'Q版 / 绘本 / 粘土', desc: '明亮亲和、故事感强，适合生活科普、亲子自然、日常避坑与趣味对比' },
   { id: 'tech', name: '科技信息流', badge: '数据 / 工业 / 拆解', desc: '硬核高级、数据可视化强，适合科技商业、芯片医药、产品溯源与深度测评' },
 ]
 
-/** 底座所属风格类型（缺省视为科技信息流）。 */
-const groupOf = (b: ThreejsBaseMeta): ThreejsStyleGroupId => (b.style_group === 'cartoon' ? 'cartoon' : 'tech')
+/** 底座所属风格类型（未知或缺省视为科技信息流）。 */
+const groupOf = (b: ThreejsBaseMeta): ThreejsStyleGroupId =>
+  b.style_group === 'math_edu' || b.style_group === 'cartoon' ? b.style_group : 'tech'
 
-/** 12 底座「先选类型 → 再选底座」+ 内嵌实时 3D 试看弹窗。 */
+/** 18 底座「先选类型 → 再选底座」+ 内嵌实时 3D 试看弹窗。 */
 export default function ThreejsBasePickerModal({
   open, title, hint, bases, categories, styleGroups, currentBaseId, studioUrl, aspect, fps, onPick, onClose,
 }: Props) {
@@ -86,12 +99,13 @@ export default function ThreejsBasePickerModal({
   }, [open, onClose])
 
   const groupCounts = useMemo(() => {
-    const counts: Record<GroupFilter, number> = { all: bases.length, cartoon: 0, tech: 0 }
+    const counts: Record<GroupFilter, number> = { all: bases.length, math_edu: 0, cartoon: 0, tech: 0 }
     for (const b of bases) counts[groupOf(b)] += 1
     return counts
   }, [bases])
 
-  const showSubTabs = group !== 'cartoon'
+  /* 二级分类（数据/结构/流程）只对科技信息流与全部有意义 */
+  const showSubTabs = group === 'tech' || group === 'all'
   const filtered = useMemo(
     () => bases.filter((b) => (group === 'all' || groupOf(b) === group) && (!showSubTabs || category === 'all' || b.category === category)),
     [bases, group, category, showSubTabs],
@@ -105,12 +119,13 @@ export default function ThreejsBasePickerModal({
   const iframeSrc = studioUrl ? `${studioUrl}?preview=1` : ''
   const groupMeta = (id: ThreejsStyleGroupId) => groups.find((g) => g.id === id)
   const tabs: Array<{ id: GroupFilter; name: string; badge: string; desc: string }> = [
-    ...(['cartoon', 'tech'] as const).map((id) => {
-      const g = groupMeta(id) ?? FALLBACK_GROUPS[id === 'cartoon' ? 0 : 1]
+    ...GROUP_ORDER.map((id) => {
+      const g = groupMeta(id) ?? FALLBACK_GROUPS.find((f) => f.id === id) ?? FALLBACK_GROUPS[0]
       return { id, name: g.name, badge: g.badge, desc: g.desc }
     }),
-    { id: 'all', name: '全部底座', badge: '卡通 + 科技', desc: '一次浏览全部风格，按内容自由混搭' },
+    { id: 'all', name: '全部底座', badge: '数学 + 卡通 + 科技', desc: '一次浏览全部风格，按内容自由混搭' },
   ]
+  const tabIcon = { math_edu: GraduationCap, cartoon: Sparkles, tech: Cpu, all: Layers } as const
 
   /** 切换一级风格类型（二级分类重置为全部）。 */
   function pickGroup(next: GroupFilter) {
@@ -135,7 +150,7 @@ export default function ThreejsBasePickerModal({
         <div className="t3-pk-step-label">Step A · 选择底座类型</div>
         <div className="t3-pk-groups" role="tablist" aria-label="底座风格类型">
           {tabs.map((tab) => {
-            const Icon = tab.id === 'cartoon' ? Sparkles : tab.id === 'tech' ? Cpu : Layers
+            const Icon = tabIcon[tab.id]
             const on = group === tab.id
             return (
               <button
@@ -186,11 +201,11 @@ export default function ThreejsBasePickerModal({
                 {filtered.map((b) => {
                   const isCurrent = currentBaseId === b.id
                   const isPreviewing = previewBase?.id === b.id
-                  const cartoon = groupOf(b) === 'cartoon'
+                  const bg = groupOf(b)
                   const thumbOk = Boolean(b.thumbnail) && !brokenThumbs[b.id]
                   return (
                     <div key={b.id} className={`t3-pk-card ${isCurrent ? 'is-selected' : ''} ${isPreviewing ? 'is-previewing' : ''}`}>
-                      <div className={`t3-pk-thumb ${cartoon ? 'is-cartoon' : 'is-tech'}`}>
+                      <div className={`t3-pk-thumb is-${bg}`}>
                         {thumbOk ? (
                           <img
                             src={resolveThreejsUrl(b.thumbnail)}
@@ -201,7 +216,7 @@ export default function ThreejsBasePickerModal({
                         ) : (
                           <span className="t3-pk-thumb-fallback"><Box size={28} />{b.name.split('/')[0].trim()}</span>
                         )}
-                        <span className={`t3-pk-chip ${cartoon ? 'is-cartoon' : 'is-tech'}`}>{cartoon ? '卡通微缩风' : '科技信息流'}</span>
+                        <span className={`t3-pk-chip is-${bg}`}>{GROUP_CHIP[bg]}</span>
                         {isCurrent && <span className="t3-pk-current"><Check size={11} /> 当前底座</span>}
                         {isPreviewing && <span className="t3-pk-live"><Play size={10} /> 试看中</span>}
                       </div>
@@ -256,8 +271,8 @@ export default function ThreejsBasePickerModal({
               <div className="t3-pk-info">
                 <div className="t3-pk-card-top">
                   <strong>{previewBase.name}</strong>
-                  <span className={`t3-pk-chip is-static ${groupOf(previewBase) === 'cartoon' ? 'is-cartoon' : 'is-tech'}`}>
-                    {groupOf(previewBase) === 'cartoon' ? '卡通微缩风' : '科技信息流'}
+                  <span className={`t3-pk-chip is-static is-${groupOf(previewBase)}`}>
+                    {GROUP_CHIP[groupOf(previewBase)]}
                   </span>
                 </div>
                 <small>{previewBase.description}</small>

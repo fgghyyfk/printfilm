@@ -1,6 +1,7 @@
 /**
  * 第 2 步 · 分镜编辑与 3D 底座配置：
- * 顶部整片底座配置栏（整片统一用一类底座 / 一键套用 4 套推荐组合），下方逐分镜卡片可独立换底座与改文案。
+ * 顶部整片底座配置栏（整片统一用一类底座 / 一键套用推荐组合，含数学低/高年级两套），下方逐分镜卡片可独立换底座与改文案。
+ * 推荐组合按钮上的底座链用 BASE_SHORT_NAMES 中文简称展示。
  */
 import { ArrowRight, Layers, Plus, Wand2 } from 'lucide-react'
 import type {
@@ -11,7 +12,7 @@ import type {
 } from '../../../api/threejs'
 import Button from '../../../components/ui/Button'
 import ThreejsSceneCard from './ThreejsSceneCard'
-import { MAX_SCENES } from './threejsStudioModel'
+import { BASE_SHORT_NAMES, MAX_SCENES } from './threejsStudioModel'
 
 interface Props {
   spec: ThreejsSpec | null
@@ -66,7 +67,7 @@ export default function ThreejsStoryboardStep({
         <div className="t3-unify-grid">
           <div className="t3-unify-block">
             <div className="t3-unify-title"><Layers size={15} /> 整片统一用一类底座</div>
-            <p>先选卡通微缩风或科技信息流，再从 12 套底座里挑一个，所有分镜一键切换（每幕文案保留）。</p>
+            <p>先选小学数学、卡通微缩风或科技信息流，再从 18 套底座里挑一个，所有分镜一键切换（每幕文案保留）。</p>
             <Button variant="outline" size="sm" onClick={onOpenUnifyPicker}>打开底座库选择</Button>
           </div>
           <div className="t3-unify-block">
@@ -82,7 +83,7 @@ export default function ThreejsStoryboardStep({
                   onClick={() => onApplyCombo(cb)}
                 >
                   <strong>{cb.name}</strong>
-                  <small>{cb.base_ids.map((id) => baseMap[id]?.tag.split('/')[0].trim() || id).join(' → ')}</small>
+                  <small>{cb.base_ids.map((id) => BASE_SHORT_NAMES[id] || baseMap[id]?.tag.split('/')[0].trim() || id).join(' → ')}</small>
                 </button>
               ))}
             </div>

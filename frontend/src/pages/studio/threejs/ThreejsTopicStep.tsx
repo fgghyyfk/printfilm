@@ -1,11 +1,12 @@
 /**
  * 第 1 步 · 选题与脚本规划：只关心内容（选题/口播、表达风格、幕数），不让用户先挑底座；
- * AI 生成分镜脚本时由后端按选题自动推荐每幕底座。另提供官方示例模板一键直达第 2 步。
+ * AI 生成分镜脚本时由后端按选题自动推荐每幕底座。下方预设区分两块：
+ * 「小学数学 1～6 年级动画课程」与「综合科普示例模板」，点击即载入完整剧本直达第 2 步。
  */
-import { LayoutTemplate, LoaderCircle, Sparkles } from 'lucide-react'
+import { GraduationCap, LayoutTemplate, LoaderCircle, Sparkles } from 'lucide-react'
 import type { ThreejsCatalog } from '../../../api/threejs'
 import Button from '../../../components/ui/Button'
-import { SCENE_COUNT_OPTIONS } from './threejsStudioModel'
+import { SCENE_COUNT_OPTIONS, presetBaseNames, splitPresets } from './threejsStudioModel'
 
 interface Props {
   catalog: ThreejsCatalog
@@ -28,6 +29,8 @@ export default function ThreejsTopicStep({
   catalog, sourceMode, onSourceMode, topic, onTopic, styleTone, onStyleTone,
   sceneCount, onSceneCount, planning, onPlan, activePresetId, onApplyPreset,
 }: Props) {
+  const { mathCourses, generalPresets } = splitPresets(catalog.presets)
+
   return (
     <>
       <section className="t3-card">
@@ -112,13 +115,45 @@ export default function ThreejsTopicStep({
         </div>
       </section>
 
+      {mathCourses.length > 0 && (
+        <section className="t3-card t3-course-card">
+          <div className="t3-card-head">
+            <h2><GraduationCap size={17} /> 小学数学 1～6 年级动画课程（同分类多底座）</h2>
+            <span className="t3-muted-line">点击载入整课，直达第 2 步实时播放 3D 解法动画</span>
+          </div>
+          <div className="t3-course-grid">
+            {mathCourses.map((p) => {
+              const names = presetBaseNames(p)
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`t3-course-item ${activePresetId === p.id ? 'is-active' : ''}`}
+                  onClick={() => onApplyPreset(p.id)}
+                >
+                  <span className="t3-course-top">
+                    <span className="t3-grade-badge">{p.grade || '数学'}</span>
+                    <span className="t3-course-count">{p.spec.scenes.length} 幕 · {names.length} 个底座</span>
+                  </span>
+                  <strong>{p.name.replace(/^.+?·\s*/, '')}</strong>
+                  <small>{p.summary}</small>
+                  <span className="t3-course-tags">
+                    {names.map((n) => <em key={n}>{n}</em>)}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
       <section className="t3-card">
         <div className="t3-card-head">
-          <h2><LayoutTemplate size={17} /> 直接套用官方示例模板</h2>
+          <h2><LayoutTemplate size={17} /> 综合科普示例模板</h2>
           <span className="t3-muted-line">载入完整剧本，直达第 2 步</span>
         </div>
         <div className="t3-preset-grid">
-          {catalog.presets.map((p) => (
+          {generalPresets.map((p) => (
             <button
               key={p.id}
               type="button"

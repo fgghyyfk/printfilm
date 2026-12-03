@@ -186,6 +186,12 @@
     import { createCartoonClassroomBase } from './bases/cartoon_classroom.js';
     import { createCartoonTownBase } from './bases/cartoon_town.js';
     import { createCartoonVersusBase } from './bases/cartoon_versus.js';
+    import { createMathTenframeBase } from './bases/math_tenframe.js';
+    import { createMathArrayGridBase } from './bases/math_array_grid.js';
+    import { createMathBarModelBase } from './bases/math_bar_model.js';
+    import { createMathFractionPieBase } from './bases/math_fraction_pie.js';
+    import { createMathGeometryNetBase } from './bases/math_geometry_net.js';
+    import { createMathBalanceScaleBase } from './bases/math_balance_scale.js';
 
     const params = new URLSearchParams(window.location.search);
     const specUrl = params.get('spec') || '';
@@ -210,6 +216,12 @@
       cartoon_classroom: createCartoonClassroomBase,
       cartoon_town: createCartoonTownBase,
       cartoon_versus: createCartoonVersusBase,
+      math_tenframe: createMathTenframeBase,
+      math_array_grid: createMathArrayGridBase,
+      math_bar_model: createMathBarModelBase,
+      math_fraction_pie: createMathFractionPieBase,
+      math_geometry_net: createMathGeometryNetBase,
+      math_balance_scale: createMathBalanceScaleBase,
     };
 
     let orchestrator = new StudioOrchestrator(engine, hud, baseRegistry);

@@ -1,4 +1,5 @@
-"""Three.js 科普底座目录（12 套可复用 3D 底座 = 8 科技信息流 + 4 卡通微缩风）、风格类型、分类、推荐组合与示例剧本。"""
+"""Three.js 科普底座目录（18 套可复用 3D 底座 = 8 科技信息流 + 4 卡通微缩风 + 6 小学数学动画解法）、
+风格类型、分类、推荐组合与示例剧本（4 套综合科普 + 6 套小学 1~6 年级数学课）。"""
 
 from __future__ import annotations
 
@@ -10,8 +11,18 @@ from app.services.threejs_studio.catalog_cartoon import (
     CARTOON_COMBOS,
     CARTOON_THEMES,
     SKY_BLUE_SCENES,
-    THREEJS_STYLE_GROUPS,
 )
+from app.services.threejs_studio.catalog_cartoon import THREEJS_STYLE_GROUPS as _CARTOON_TECH_GROUPS
+from app.services.threejs_studio.catalog_math import (
+    MATH_BASES,
+    MATH_COMBOS,
+    MATH_GRADE_PRESETS,
+    MATH_STYLE_GROUP,
+    MATH_THEMES,
+)
+
+# 一级风格类型：小学数学动画解法 / 卡通微缩风 / 科技信息流（先选类型，再选底座）
+THREEJS_STYLE_GROUPS: list[dict[str, str]] = [MATH_STYLE_GROUP, *_CARTOON_TECH_GROUPS]
 
 THREEJS_BASE_CATEGORIES: list[dict[str, str]] = [
     {"id": "all", "name": "全部底座"},
@@ -27,7 +38,7 @@ THREEJS_STYLE_TONES: list[dict[str, str]] = [
     {"id": "sharp_roast", "name": "犀利吐槽", "desc": "节奏明快、反差感强、善用高能爆梗"},
 ]
 
-# 8 套科技信息流底座（均带真实 3D 渲染封面图与独立试看示例场景）；末尾再拼接 4 套卡通底座
+# 8 套科技信息流底座（均带真实 3D 渲染封面图与独立试看示例场景）；末尾再拼接 4 套卡通底座与 6 套数学底座
 THREEJS_BASES: list[dict[str, Any]] = [
     {
         "id": "knowledge_charts",
@@ -240,7 +251,7 @@ THREEJS_BASES: list[dict[str, Any]] = [
             "config": {},
         },
     },
-] + CARTOON_BASES
+] + CARTOON_BASES + MATH_BASES
 
 THREEJS_STYLE_GROUP_IDS = frozenset(item["id"] for item in THREEJS_STYLE_GROUPS)
 THREEJS_BASE_IDS = frozenset(item["id"] for item in THREEJS_BASES)
@@ -276,7 +287,7 @@ THREEJS_COMBOS: list[dict[str, Any]] = [
         "desc": "结构拆解 → 微观渗透 → 核心矩阵 → 数据对比",
         "base_ids": ["exploded_anatomy", "micro_particles", "orbit_ecosystem", "stage_pk"],
     },
-] + CARTOON_COMBOS
+] + CARTOON_COMBOS + MATH_COMBOS
 
 THREEJS_THEMES: list[dict[str, str]] = [
     {"id": "cyber_lab", "name": "科技蓝光", "primary": "#22d3ee", "secondary": "#f59e0b"},
@@ -284,7 +295,7 @@ THREEJS_THEMES: list[dict[str, str]] = [
     {"id": "neon_pk", "name": "霓虹撞色", "primary": "#ff2e63", "secondary": "#00f5d4"},
     {"id": "warm_studio", "name": "暖紫演播", "primary": "#fbbf24", "secondary": "#fb7185"},
     {"id": "clean_light", "name": "极简浅白", "primary": "#2563eb", "secondary": "#f97316"},
-] + CARTOON_THEMES
+] + CARTOON_THEMES + MATH_THEMES
 
 THREEJS_THEME_IDS = frozenset(item["id"] for item in THREEJS_THEMES)
 
@@ -368,11 +379,11 @@ PRESET_SPECS: list[dict[str, Any]] = [
             "scenes": [_scene_from(base_id, **overrides) for base_id, overrides in SKY_BLUE_SCENES],
         },
     },
-]
+] + MATH_GRADE_PRESETS
 
 
 def get_threejs_catalog() -> dict[str, Any]:
-    """返回前端展示所需的 12 套底座、风格类型、分类、搭配组合、表达风格、主题与预设目录。"""
+    """返回前端展示所需的 18 套底座、风格类型、分类、搭配组合、表达风格、主题与预设目录（含 1~6 年级数学课）。"""
     return {
         "style_groups": copy.deepcopy(THREEJS_STYLE_GROUPS),
         "categories": copy.deepcopy(THREEJS_BASE_CATEGORIES),

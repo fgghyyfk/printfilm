@@ -1,4 +1,4 @@
-"""Three.js 科普底座剧本规划与结构规范化（支持全部 12 套底座：8 科技信息流 + 4 卡通微缩风，表达风格解耦）。"""
+"""Three.js 科普底座剧本规划与结构规范化（支持全部 18 套底座：8 科技信息流 + 4 卡通微缩风 + 6 小学数学动画解法，表达风格解耦）。"""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ _STYLE_GUIDES: dict[str, str] = {
 
 _SYSTEM_PROMPT = """你是「映创」3D 科普短视频总导演，擅长把任意科普选题或口播文案拆解成 Three.js 科普底座可直接渲染的严格 JSON 剧本。
 
-可用 12 套底座（scene.base 只能取以下 12 个值之一）。1~8 为「科技信息流」风格，9~12 为「卡通微缩风」风格（明亮亲和，适合生活科普/亲子自然/日常避坑）：
+可用 18 套底座（scene.base 只能取以下 18 个值之一）。1~8 为「科技信息流」风格，9~12 为「卡通微缩风」风格（明亮亲和，适合生活科普/亲子自然/日常避坑），13~18 为「小学数学动画解法」风格（3D 教具演算，适合小学 1~6 年级数学讲题）：
 1. "knowledge_charts"：3D 柱图/折线图。config: {"chartType":"combo"|"bar"|"line","bars":[{"label":"短签","value":数,"suffix":"%","highlight":bool}],"line":{"color":"#f59e0b","suffix":"%","points":[{"label":"短签","value":数}]}}
 2. "stage_pk"：数据能量柱 PK 舞台。config: {"contenders":[{"name":"名","tag":"英文签","score":1-100,"unit":"分","color":"#ff2e63","winner":bool,"perks":["点1","点2","点3"]}],"interstitials":[{"start":2.4,"end":3.2,"kicker":"结论","bigText":"8字大字","subText":"副标","accent":"#ffe600"}]}
 3. "exploded_anatomy"：3D 爆炸视图拆解。config: {"preset":"skincare_layer"|"chip_module"|"capsule_core","layers":[{"title":"层名","value":"指标","desc":"一句说明","color":"#22d3ee"}]}
@@ -40,9 +40,16 @@ _SYSTEM_PROMPT = """你是「映创」3D 科普短视频总导演，擅长把任
 10. "cartoon_classroom"：卡通积木小课堂。config: {"boardTitle":"黑板标题≤8字","points":["要点≤12字"](3~4条),"blocks":[{"title":"积木名","metric":"指标","desc":"一句说明","color":"#0ea5e9"}](3~4项)}
 11. "cartoon_town"：卡通微缩小镇/生活流程。config: {"vehicle":"truck"|"car","stops":[{"type":"cafe"|"lab"|"post"|"home","title":"站点名","metric":"指标","desc":"一句说明","color":"#f97316"}]} (3~4项)
 12. "cartoon_versus"：卡通趣味天平 PK。config: {"chipStyle":"coin"|"star"|"block","contenders":[{"name":"名","tag":"短签","score":1-100,"unit":"分","color":"#ec4899","winner":bool}]} (固定2项)
+13. "math_tenframe"：十格阵凑十/破十（20 以内进退位加减）。config: {"mode":"make_ten"|"break_ten","left":0-10,"right":0-10,"moveCount":整数,"bubbleText":"凑成 10","formula":"8 + 5 = 10 + 3 = 13"}；make_ten 时 moveCount=10-left 且 ≤right；break_ten 表示 (10+right)-moveCount，left 固定 10
+14. "math_array_grid"：乘法方阵/分配律拆拼。config: {"rows":1-10,"cols":1-12,"splitCol":0 或 1~cols-1,"formulaA":"4×4=16","formulaB":"4×2=8","formulaTotal":"4×6 = 16 + 8 = 24"}
+15. "math_bar_model"：3D 线段图（和倍/和差/倍数/分数）。config: {"unitName":"颗","bars":[{"label":"妹妹","segments":[{"value":数,"label":"1 份","kind":"part"|"unit"|"extra"|"blank","color":"#3b82f6"}]}](1~4条),"totalLabel":"共 24 颗","removeLabel":"先去掉多的 8 颗","answer":"1 份 = 24 ÷ 3 = 8 颗"}；unit=等份会闪烁，extra=多出部分会被抽走，blank=空位
+16. "math_fraction_pie"：分数切分/通分拼图。config: {"left":{"num":1,"den":2},"right":{"num":1,"den":3},"commonDen":6,"op":"add"|"sub","resultLabel":"5/6"}（分母 ≤12）
+17. "math_geometry_net"：几何割补/立体展开。config: {"mode":"parallelogram_cut","base":6,"height":4,"offset":2,"unit":"cm","formula":"S = 底 × 高 = 6 × 4 = 24 cm²"} 或 {"mode":"box_unfold","length":4,"width":3,"boxHeight":2,"unit":"cm","formula":"表面积 = 2 × (4×3 + 4×2 + 3×2) = 52 cm²"}
+18. "math_balance_scale"：天平解方程。config: {"leftX":1-6,"leftUnits":0-30,"rightUnits":0-30,"removeUnits":整数,"variable":"x","unitLabel":"1","equation":"2x + 3 = 11","resultText":"x = 4"}；要求 (rightUnits-removeUnits)/leftX 为整数且等于答案
 
-可用 theme：cyber_lab | emerald_bio | neon_pk | warm_studio | clean_light（科技底座）| pastel_sky | candy_clay | sunny_meadow（卡通底座推荐的明亮白天主题）。
-同一条视频尽量不要混搭两种风格的底座；卡通底座请搭配卡通主题。
+可用 theme：cyber_lab | emerald_bio | neon_pk | warm_studio | clean_light（科技底座）| pastel_sky | candy_clay | sunny_meadow（卡通底座推荐的明亮白天主题）| math_notebook（方格练习本亮色）| math_chalkboard（护眼绿板）（数学底座专用）。
+同一条视频尽量不要混搭不同风格类型的底座；卡通底座请搭配卡通主题，数学底座请搭配数学主题。
+数学讲题时：每一幕的算式、KPI 数字、config 数值与字幕必须相互一致且 100% 计算正确，旁白用小学生听得懂的口语，数字写中文读音。
 每幕（scene）结构：
 {
   "id": "scene_1",
@@ -70,6 +77,14 @@ _COMBO_KEYWORDS: dict[str, tuple[str, ...]] = {
     "bio_skincare": ("护肤", "精华", "成分", "医美", "皮肤", "胶原", "玻尿酸", "药", "细胞", "吸收", "营养", "保健"),
     "cartoon_life": ("生活", "日常", "自然", "天空", "植物", "动物", "亲子", "孩子", "儿童", "天气", "季节", "下雨", "彩虹", "外卖"),
     "cartoon_pitfall": ("避坑", "误区", "谣言", "真相", "常识", "冷知识", "感冒", "睡眠", "早餐", "习惯", "小课堂", "饮食"),
+    "math_lower_grades": (
+        "数学", "凑十", "破十", "加法", "减法", "进位", "退位", "乘法", "口诀", "除法", "一年级", "二年级", "三年级",
+        "十格", "方阵", "和倍", "和差", "倍数", "应用题", "口算", "巧算", "分配律",
+    ),
+    "math_upper_grades": (
+        "分数", "通分", "约分", "分母", "面积", "周长", "平行四边形", "三角形", "梯形", "长方体", "正方体", "表面积",
+        "体积", "展开图", "方程", "未知数", "天平", "四年级", "五年级", "六年级", "几何", "割补",
+    ),
 }
 
 # 组合幕数不足时用于补齐的通用底座轮换顺序（按风格类型区分，同风格优先，避免一条视频风格割裂）
@@ -84,10 +99,21 @@ _TECH_FILLER: tuple[str, ...] = (
     "globe_route",
 )
 _CARTOON_FILLER: tuple[str, ...] = ("cartoon_island", "cartoon_classroom", "cartoon_town", "cartoon_versus")
+_MATH_FILLER: tuple[str, ...] = (
+    "math_tenframe",
+    "math_array_grid",
+    "math_bar_model",
+    "math_fraction_pie",
+    "math_geometry_net",
+    "math_balance_scale",
+)
 
 
 def _filler_for(style_group: str) -> tuple[str, ...]:
-    """按组合所属风格类型返回补齐顺序：卡通组合先补卡通底座，科技组合只在科技底座内轮换。"""
+    """按组合所属风格类型返回补齐顺序：数学组合只在 6 套数学底座内轮换（不混入科技暗黑底座），
+    卡通组合先补卡通底座，科技组合只在科技底座内轮换。"""
+    if style_group == "math_edu":
+        return _MATH_FILLER
     return _CARTOON_FILLER + _TECH_FILLER if style_group == "cartoon" else _TECH_FILLER
 
 
@@ -176,7 +202,7 @@ def normalize_threejs_spec(
     mascot_mode: str | None = None,
     mascot_image_url: str = "",
 ) -> dict[str, Any]:
-    """校验并规范化 Three.js 剧本 JSON，支持全部 12 套底座与可插拔吉祥物槽位。"""
+    """校验并规范化 Three.js 剧本 JSON，支持全部 18 套底座与可插拔吉祥物槽位。"""
     if not isinstance(raw_spec, dict):
         raise ValueError("剧本数据格式不正确")
     raw_scenes = raw_spec.get("scenes")
@@ -269,7 +295,7 @@ def _build_fallback_spec(
     mascot_mode: str,
     mascot_image_url: str,
 ) -> dict[str, Any]:
-    """当未配置 LLM Key 或 Mock 联调时，基于 12 套底座示例生成按序组合的可运行兜底剧本。"""
+    """当未配置 LLM Key 或 Mock 联调时，基于 18 套底座示例生成按序组合的可运行兜底剧本。"""
     clean_topic = (topic or "硬核科技原理解密").strip()
     short_title = _short_topic_clause(clean_topic, 12)
     chosen = [b for b in base_ids if b in THREEJS_BASE_IDS] or recommend_base_sequence(clean_topic, 4)
@@ -315,7 +341,7 @@ async def plan_threejs_spec(
     mode_hint = "以下是完整口播文案，请忠实拆分并提炼核心数字到对应底座中：" if source_mode == "copy" else "以下是科普选题想法，请构思完整分镜旁白与可视化数据："
     if auto_pick:
         base_hint = (
-            f"请严格生成 {len(chosen)} 幕，并为每一幕挑选最能表达该段内容的底座（12 套任选、可重复，但请保持与推荐底座同一风格类型）。"
+            f"请严格生成 {len(chosen)} 幕，并为每一幕挑选最能表达该段内容的底座（18 套任选、可重复，但请保持与推荐底座同一风格类型）。"
             f"参考推荐顺序：{', '.join(chosen)}；内容明显更适合其他底座时可替换。\n"
         )
     else:

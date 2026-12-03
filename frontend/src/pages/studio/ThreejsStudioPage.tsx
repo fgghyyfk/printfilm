@@ -108,7 +108,7 @@ export default function ThreejsStudioPage() {
     setActiveIdx(0)
   }, [exitSample, setActiveIdx])
 
-  /* 加载 12 套底座目录、音色与历史；默认载入第一个示例让预览窗不空 */
+  /* 加载 18 套底座目录、音色与历史；默认载入第一个示例让预览窗不空 */
   useEffect(() => {
     let alive = true
     Promise.all([

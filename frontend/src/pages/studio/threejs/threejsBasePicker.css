@@ -1,4 +1,4 @@
-/* 映创 Three.js 12 底座选择弹窗：Step A 风格类型大卡片 / Step B 封面卡片网格 / 右侧内嵌实时 3D 试看；主色墨绿 #145c4b */
+/* 映创 Three.js 18 底座选择弹窗：Step A 风格类型大卡片（数学 / 卡通 / 科技 / 全部）/ Step B 封面卡片网格 / 右侧内嵌实时 3D 试看；主色墨绿 #145c4b */
 
 /* ---------- Step 标签 ---------- */
 .t3-pk-step-label {
@@ -13,7 +13,7 @@
 /* ---------- Step A：风格类型大卡片切换栏 ---------- */
 .t3-pk-groups {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
   margin: 0 22px 14px;
 }
@@ -49,6 +49,7 @@
 }
 .t3-pk-group.is-cartoon .t3-pk-group-icon { background: linear-gradient(135deg, #f472b6, #fbbf24); }
 .t3-pk-group.is-tech .t3-pk-group-icon { background: linear-gradient(135deg, #0f2a44, #0e7490); }
+.t3-pk-group.is-math_edu .t3-pk-group-icon { background: linear-gradient(135deg, #2563eb, #10b981); }
 .t3-pk-group-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .t3-pk-group-text strong { font-size: 15.5px; font-weight: 900; }
 .t3-pk-group-text strong em { font-style: normal; font-weight: 700; font-size: 13px; color: var(--pf-muted, #64748b); }
@@ -107,6 +108,7 @@
 .t3-pk-card.is-previewing { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22); }
 .t3-pk-thumb { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #071326; }
 .t3-pk-thumb.is-cartoon { background: linear-gradient(135deg, #dbeafe, #fef3c7 55%, #fce7f3); }
+.t3-pk-thumb.is-math_edu { background: linear-gradient(135deg, #f4f8ff, #e0f2fe 55%, #dcfce7); }
 .t3-pk-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.3s ease; }
 .t3-pk-card:hover .t3-pk-thumb img { transform: scale(1.04); }
 .t3-pk-thumb-fallback {
@@ -122,6 +124,7 @@
   color: rgba(255, 255, 255, 0.86);
 }
 .t3-pk-thumb.is-cartoon .t3-pk-thumb-fallback { color: #145c4b; }
+.t3-pk-thumb.is-math_edu .t3-pk-thumb-fallback { color: #1d4ed8; }
 .t3-pk-chip {
   position: absolute;
   left: 10px;
@@ -135,6 +138,7 @@
 }
 .t3-pk-chip.is-cartoon { background: linear-gradient(90deg, #ec4899, #f59e0b); }
 .t3-pk-chip.is-tech { background: rgba(15, 42, 68, 0.88); }
+.t3-pk-chip.is-math_edu { background: linear-gradient(90deg, #2563eb, #10b981); }
 .t3-pk-chip.is-static { position: static; box-shadow: none; white-space: nowrap; }
 .t3-pk-current,
 .t3-pk-live {
@@ -238,6 +242,7 @@
 /* ---------- 响应式 ---------- */
 @media (max-width: 1100px) {
   .t3-pk-group-text small { display: none; }
+  .t3-pk-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 960px) {
   .t3-pk-main { grid-template-columns: 1fr; overflow-y: auto; }

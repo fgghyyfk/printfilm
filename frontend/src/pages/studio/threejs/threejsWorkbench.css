@@ -1,4 +1,4 @@
-/* 映创 Three.js 科普底座工作台 · 三步流程样式（步骤条、第 1 步表单、整片底座配置栏、逐幕卡片、12 底座弹窗骨架、预览窗增强）；主色墨绿 #145c4b */
+/* 映创 Three.js 科普底座工作台 · 三步流程样式（步骤条、第 1 步表单与数学课程卡、整片底座配置栏、逐幕卡片、18 底座弹窗骨架、预览窗增强）；主色墨绿 #145c4b */
 
 /* ---------- 顶部三步进度条 ---------- */
 .t3-stepper {
@@ -117,6 +117,50 @@
 .t3-preset-card strong { font-size: 13.5px; font-weight: 800; }
 .t3-preset-card small { font-size: 12px; color: var(--pf-muted, #64748b); line-height: 1.4; }
 .t3-preset-meta { margin-top: auto; font-size: 12px; font-weight: 700; color: #145c4b; }
+
+/* ---------- 第 1 步：小学数学 1～6 年级动画课程卡片（蓝绿练习本配色） ---------- */
+.t3-course-card { background: linear-gradient(160deg, rgba(37, 99, 235, 0.05), rgba(16, 185, 129, 0.05)); }
+.t3-course-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1100px) { .t3-course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .t3-course-grid { grid-template-columns: 1fr; } }
+.t3-course-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(37, 99, 235, 0.22);
+  background: var(--pf-card, #ffffff);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+.t3-course-item:hover { border-color: #2563eb; transform: translateY(-1px); box-shadow: 0 10px 22px rgba(37, 99, 235, 0.12); }
+.t3-course-item.is-active { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16); }
+.t3-course-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.t3-grade-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2563eb, #10b981);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.t3-course-count { font-size: 11.5px; font-weight: 700; color: #1d4ed8; white-space: nowrap; }
+.t3-course-item strong { font-size: 14px; font-weight: 900; line-height: 1.35; }
+.t3-course-item small { font-size: 12px; line-height: 1.4; color: var(--pf-muted, #64748b); }
+.t3-course-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 2px; }
+.t3-course-tags em {
+  font-style: normal;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
+  font-size: 11px;
+  font-weight: 700;
+}
 
 /* ---------- 第 2 步：整片底座配置栏 ---------- */
 .t3-notice {
@@ -296,7 +340,7 @@
   font-size: 12.5px;
 }
 
-/* ---------- 12 底座选择弹窗：居中宽屏大弹窗骨架（类型卡片、卡片网格与内嵌试看见 threejsBasePicker.css） ---------- */
+/* ---------- 18 底座选择弹窗：居中宽屏大弹窗骨架（类型卡片、卡片网格与内嵌试看见 threejsBasePicker.css） ---------- */
 .t3-picker-backdrop {
   position: fixed;
   inset: 0;

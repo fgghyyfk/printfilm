@@ -6,9 +6,35 @@ import type {
   ThreejsBaseId,
   ThreejsBaseMeta,
   ThreejsMascotMode,
+  ThreejsPresetItem,
   ThreejsSceneSpec,
   ThreejsSpec,
 } from '../../../api/threejs'
+
+/** 18 套底座中文简称（用于 stepLabel「01 / 04 · 简称」与课程卡片标签；未收录时回退到名称斜杠前部分） */
+export const BASE_SHORT_NAMES: Record<ThreejsBaseId, string> = {
+  knowledge_charts: '数据图表',
+  stage_pk: 'PK 舞台',
+  exploded_anatomy: '3D 拆解',
+  micro_particles: '微观流体',
+  orbit_ecosystem: '知识星系',
+  factory_pipeline: '工厂产线',
+  globe_route: '地球航线',
+  timeline_evolution: '时间轴',
+  cartoon_island: '漂浮岛',
+  cartoon_classroom: '积木小课堂',
+  cartoon_town: '微缩小镇',
+  cartoon_versus: '趣味天平',
+  math_tenframe: '十格阵凑十',
+  math_array_grid: '乘法方阵',
+  math_bar_model: '线段图',
+  math_fraction_pie: '分数切分',
+  math_geometry_net: '几何割补',
+  math_balance_scale: '天平方程',
+}
+
+/** 小学数学课程预设分组 ID */
+export const MATH_PRESET_GROUP = 'math_edu'
 
 /** 工作台三步：1 选题脚本 / 2 分镜与底座 / 3 风格与导出 */
 export type StudioStep = 1 | 2 | 3
@@ -16,7 +42,7 @@ export type StudioStep = 1 | 2 | 3
 /** 画幅 */
 export type StudioAspect = '9:16' | '16:9'
 
-/** 色盘取值：auto 表示各幕跟随底座默认配色，其余为目录中的主题 ID（含 3 套卡通白天主题） */
+/** 色盘取值：auto 表示各幕跟随底座默认配色，其余为目录中的主题 ID（含 3 套卡通白天主题与 2 套数学教学主题） */
 export const THEME_AUTO = 'auto'
 
 /** 第 1 步可选的预计分镜幕数 */
@@ -41,9 +67,31 @@ function cloneConfig(cfg: Record<string, unknown> | undefined): Record<string, u
   return cfg ? (JSON.parse(JSON.stringify(cfg)) as Record<string, unknown>) : {}
 }
 
-/** 提取底座完整短名（斜杠前部分，避免按字数硬截断出现「3D 拆」）。 */
-function shortBaseName(name: string): string {
-  return (name || '').split('/')[0].replace(/底座$/, '').trim() || name
+/** 底座中文简称：优先查 BASE_SHORT_NAMES，否则取名称斜杠前部分（避免硬截断出现「3D 拆」）。 */
+export function shortBaseName(base: Pick<ThreejsBaseMeta, 'id' | 'name'>): string {
+  const known = BASE_SHORT_NAMES[base.id]
+  if (known) return known
+  return (base.name || '').split('/')[0].replace(/底座$/, '').trim() || base.name
+}
+
+/**
+ * 把预设拆成「小学数学 1~6 年级课程」与「综合科普示例」两组，各自保持后端顺序。
+ * @returns { mathCourses, generalPresets }
+ */
+export function splitPresets(presets: ThreejsPresetItem[]): {
+  mathCourses: ThreejsPresetItem[]
+  generalPresets: ThreejsPresetItem[]
+} {
+  return {
+    mathCourses: presets.filter((p) => p.group === MATH_PRESET_GROUP),
+    generalPresets: presets.filter((p) => p.group !== MATH_PRESET_GROUP),
+  }
+}
+
+/** 预设所用底座的去重简称列表（按出场顺序），用于课程卡片展示「用到 N 个底座」。 */
+export function presetBaseNames(preset: ThreejsPresetItem): string[] {
+  const ids = Array.from(new Set(preset.spec.scenes.map((sc) => sc.base)))
+  return ids.map((id) => BASE_SHORT_NAMES[id] || id)
 }
 
 /**
@@ -52,7 +100,7 @@ function shortBaseName(name: string): string {
  */
 export function swapSceneBase(scene: ThreejsSceneSpec, base: ThreejsBaseMeta): ThreejsSceneSpec {
   const sample = base.sample_scene
-  const shortName = shortBaseName(base.name)
+  const shortName = shortBaseName(base)
   const label = scene.stepLabel || ''
   const nextStepLabel = /^\s*\d{1,2}\s*\/\s*\d{1,2}\s*·/.test(label)
     ? label.replace(/·.*$/, `· ${shortName}`)
