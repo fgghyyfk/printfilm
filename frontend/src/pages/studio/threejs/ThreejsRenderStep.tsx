@@ -2,7 +2,7 @@
  * 第 3 步 · 画面风格与渲染导出：画幅、主视觉色盘、吉祥物槽位、配音、BGM、帧率、高级 JSON，
  * 预计消耗点数明细卡 + 标价主按钮提交渲染，并展示实时进度、内嵌成片播放下载与最近渲染历史。
  */
-import { Download, Film, LoaderCircle } from 'lucide-react'
+import { Download, Film, LoaderCircle, Sparkles } from 'lucide-react'
 import type { VoicePreset } from '../../../api'
 import {
   resolveThreejsUrl,
@@ -10,6 +10,8 @@ import {
   type ThreejsCatalog,
   type ThreejsMascotMode,
   type ThreejsQuoteResponse,
+  type ThreejsRenderEngine,
+  type ThreejsRenderEngineMeta,
   type ThreejsRenderTask,
   type ThreejsSpec,
 } from '../../../api/threejs'
@@ -49,6 +51,8 @@ interface Props {
   onBgmMode: (v: BgmMode) => void
   fps: 30 | 60
   onFps: (v: 30 | 60) => void
+  renderEngine: ThreejsRenderEngine
+  onRenderEngine: (v: ThreejsRenderEngine) => void
   onApplyJson: (spec: ThreejsSpec) => void
   rendering: boolean
   onRender: () => void
@@ -68,13 +72,35 @@ function renderButtonLabel(rendering: boolean, quote: ThreejsQuoteResponse | nul
   return '提交渲染导出成片 MP4'
 }
 
+/** 缺省双档位目录（兼容未返回 render_engines 的旧后端） */
+const FALLBACK_ENGINES: ThreejsRenderEngineMeta[] = [
+  {
+    id: 'threejs',
+    name: '标准版（Three.js WebGL）',
+    badge: '所见即所得',
+    desc: '与浏览器预览完全一致，速度快、消耗点数低',
+    rate_fen_per_sec: 1,
+    available: true,
+  },
+  {
+    id: 'blender',
+    name: '电影级精渲（Blender GPU）',
+    badge: 'RTX 3090 光影',
+    desc: 'EEVEE Next 物理光影、柔和阴影与次表面粘土质感',
+    rate_fen_per_sec: 3,
+    available: false,
+  },
+]
+
 /** 第 3 步风格与导出面板。 */
 export default function ThreejsRenderStep(props: Props) {
   const {
     catalog, spec, voices, aspect, onAspect, theme, onTheme, mascotMode, onMascotMode,
     mascotImageUrl, onMascotImageUrl, voiceId, onVoiceId, bgmMode, onBgmMode, fps, onFps,
-    onApplyJson, rendering, onRender, activeTask, history, quote, quoteLoading, quoteError, loggedIn,
+    renderEngine, onRenderEngine, onApplyJson, rendering, onRender, activeTask, history,
+    quote, quoteLoading, quoteError, loggedIn,
   } = props
+  const engines = catalog.render_engines?.length ? catalog.render_engines : FALLBACK_ENGINES
   const totalSec = (spec?.scenes || []).reduce((sum, sc) => sum + (sc.duration || 6), 0)
   /* 已登录且计费开启、报价明确余额不足时禁用提交（未登录点击会引导登录） */
   const blockedByBalance = Boolean(loggedIn && quote?.billing_enabled && !quote.sufficient)
@@ -172,6 +198,41 @@ export default function ThreejsRenderStep(props: Props) {
             />
           </label>
         )}
+
+        <div className="t3-field t3-field-block">
+          <span>渲染画质档位</span>
+          <div className="t3-engine-grid">
+            {engines.map((eng) => {
+              const active = renderEngine === eng.id
+              const disabled = !eng.available
+              return (
+                <button
+                  key={eng.id}
+                  type="button"
+                  disabled={disabled}
+                  aria-pressed={active}
+                  className={`t3-engine-card ${active ? 'is-active' : ''} ${eng.id === 'blender' ? 'is-cinema' : ''}`}
+                  onClick={() => onRenderEngine(eng.id)}
+                >
+                  <div className="t3-engine-head">
+                    <strong>
+                      {eng.id === 'blender' && <Sparkles size={14} />}
+                      {eng.name}
+                    </strong>
+                    <span className={`t3-engine-badge ${eng.available ? 'is-online' : 'is-offline'}`}>
+                      {eng.id === 'blender' ? (eng.available ? 'GPU 在线' : '节点离线') : eng.badge}
+                    </span>
+                  </div>
+                  <p className="t3-engine-desc">{eng.desc}</p>
+                  <div className="t3-engine-price">
+                    ¥{(eng.rate_fen_per_sec / 100).toFixed(2)} / 秒
+                    <small>{eng.id === 'blender' ? ' · 含配音与高亮字幕合成' : ' · 极速经济'}</small>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
 
         <div className="t3-field t3-field-block">
           <span>帧率</span>

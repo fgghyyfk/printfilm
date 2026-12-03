@@ -7,6 +7,7 @@ import {
   quoteThreejsRender,
   type ThreejsBgmMode,
   type ThreejsQuoteResponse,
+  type ThreejsRenderEngine,
   type ThreejsSpec,
 } from '../../../api/threejs'
 import type { StudioAspect } from './threejsStudioModel'
@@ -21,12 +22,13 @@ interface QuoteInput {
   spec: ThreejsSpec | null
   aspect: StudioAspect
   fps: 30 | 60
+  renderEngine: ThreejsRenderEngine
   voiceId: string
   bgmMode: ThreejsBgmMode
 }
 
 /** 报价状态：quote 为最近一次成功结果，loading / error 为当前请求状态。 */
-export function useThreejsQuote({ enabled, spec, aspect, fps, voiceId, bgmMode }: QuoteInput) {
+export function useThreejsQuote({ enabled, spec, aspect, fps, renderEngine, voiceId, bgmMode }: QuoteInput) {
   /* 报价结果与请求三态 */
   const [quote, setQuote] = useState<ThreejsQuoteResponse | null>(null)
   const [loading, setLoading] = useState(false)
@@ -42,11 +44,12 @@ export function useThreejsQuote({ enabled, spec, aspect, fps, voiceId, bgmMode }
       spec: { ...spec, scenes },
       aspect,
       fps,
+      render_engine: renderEngine,
       voice_id: voiceId,
       tts_provider: ttsProviderForVoice(voiceId),
       bgm_mode: bgmMode,
     })
-  }, [spec, aspect, fps, voiceId, bgmMode])
+  }, [spec, aspect, fps, renderEngine, voiceId, bgmMode])
 
   useEffect(() => {
     if (!enabled || !body) return

@@ -13,6 +13,7 @@ import {
   type ThreejsCatalog,
   type ThreejsComboPreset,
   type ThreejsMascotMode,
+  type ThreejsRenderEngine,
   type ThreejsRenderTask,
   type ThreejsSceneSpec,
   type ThreejsSpec,
@@ -92,6 +93,7 @@ export default function ThreejsStudioPage() {
   const [mascotMode, setMascotMode] = useState<ThreejsMascotMode>('none')
   const [mascotImageUrl, setMascotImageUrl] = useState('')
   const [fps, setFps] = useState<30 | 60>(30)
+  const [renderEngine, setRenderEngine] = useState<ThreejsRenderEngine>('threejs')
   const [voiceId, setVoiceId] = useState('')
   const [bgmMode, setBgmMode] = useState<BgmMode>('auto')
   const [rendering, setRendering] = useState(false)
@@ -113,8 +115,8 @@ export default function ThreejsStudioPage() {
   const preview = useThreejsPreview({ effectiveSpec, aspect, fps, ready: !loading && Boolean(catalog) })
   const { setActiveIdx, exitSample, jumpToScene } = preview
 
-  /* 第 3 步实时点数报价（剧本 / 帧率 / 音色 / BGM / 画幅变化时防抖刷新） */
-  const quoteState = useThreejsQuote({ enabled: step === 3, spec: effectiveSpec, aspect, fps, voiceId, bgmMode })
+  /* 第 3 步实时点数报价（剧本 / 帧率 / 渲染档位 / 音色 / BGM / 画幅变化时防抖刷新） */
+  const quoteState = useThreejsQuote({ enabled: step === 3, spec: effectiveSpec, aspect, fps, renderEngine, voiceId, bgmMode })
   const loggedIn = Boolean(localStorage.getItem('token'))
 
   /** 一键带入数学课全套导出参数：各幕护眼主题、无吉祥物、30fps、女老师配音、课堂纯音乐。 */
@@ -342,14 +344,9 @@ export default function ThreejsStudioPage() {
     setError('')
     try {
       const task = await submitThreejsRender({
-        spec: effectiveSpec,
-        aspect,
-        fps,
-        voice_id: voiceId,
-        tts_provider: ttsProviderForVoice(voiceId),
-        bgm_mode: bgmMode,
-        mascot_mode: mascotMode,
-        mascot_image_url: mascotImageUrl.trim(),
+        spec: effectiveSpec, aspect, fps, render_engine: renderEngine,
+        voice_id: voiceId, tts_provider: ttsProviderForVoice(voiceId),
+        bgm_mode: bgmMode, mascot_mode: mascotMode, mascot_image_url: mascotImageUrl.trim(),
       })
       setActiveTask(task)
       if (!RUNNING_STATUSES.includes(task.status)) setRendering(false)
@@ -448,11 +445,9 @@ export default function ThreejsStudioPage() {
                   onBgmMode={setBgmMode}
                   fps={fps}
                   onFps={setFps}
-                  onApplyJson={(next) => {
-                    exitSample(true)
-                    setSpec(ensureUniqueSceneIds(next))
-                    setError('')
-                  }}
+                  renderEngine={renderEngine}
+                  onRenderEngine={setRenderEngine}
+                  onApplyJson={(next) => { exitSample(true); setSpec(ensureUniqueSceneIds(next)); setError('') }}
                   rendering={rendering}
                   onRender={() => void handleRender()}
                   activeTask={activeTask}

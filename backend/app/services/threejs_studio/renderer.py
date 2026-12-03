@@ -14,7 +14,12 @@ from app.database import AsyncSessionLocal
 from app.models_tasks import TaskRun
 from app.services import storage
 from app.services.threejs_studio.audio_sync import build_threejs_audio_and_sync
-from app.services.threejs_studio.billing import record_threejs_render_usage, spec_total_seconds
+from app.services.threejs_studio.billing import (
+    normalize_render_engine,
+    record_threejs_render_usage,
+    spec_total_seconds,
+)
+from app.services.threejs_studio.blender_client import render_with_blender_gpu
 from app.services.threejs_studio.planner import normalize_threejs_spec
 
 logger = logging.getLogger(__name__)
@@ -55,6 +60,7 @@ async def render_threejs_task(task: TaskRun) -> dict[str, Any]:
     voice_id = str(payload.get("voice_id") or "")
     tts_provider = str(payload.get("tts_provider") or "auto")
     bgm_mode = str(payload.get("bgm_mode") or "auto")
+    render_engine = normalize_render_engine(payload.get("render_engine"))
 
     spec = normalize_threejs_spec(
         raw_spec,
@@ -83,82 +89,97 @@ async def render_threejs_task(task: TaskRun) -> dict[str, Any]:
     out_mp4 = work_dir / "final.mp4"
     cover_jpg = work_dir / "cover.jpg"
 
-    await _update_task_progress(task.id, 28, "等待 WebGL 渲染引擎就绪…")
-    async with _RENDER_SEMAPHORE:
-        await _update_task_progress(task.id, 32, "正在逐帧渲染 Three.js 3D 画面…")
-        cmd = [
-            "node",
-            str(_RENDER_CLI_PATH),
-            "--studio-root",
-            str(_STUDIO_STATIC_ROOT),
-            "--work-root",
-            str(work_dir),
-            "--spec",
-            str(synced_spec_path),
-            "--aspect",
-            synced_spec["aspect"],
-            "--fps",
-            str(synced_spec["fps"]),
-            "--out",
-            str(out_mp4),
-            "--cover",
-            str(cover_jpg),
-        ]
-        if master_wav and master_wav.exists():
-            cmd.extend(["--audio", str(master_wav)])
-        if features_json and features_json.exists():
-            cmd.extend(["--features", str(features_json)])
-
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            cwd=str(storage.STATIC_ROOT.parent),
+    if render_engine == "blender":
+        await render_with_blender_gpu(
+            synced_spec,
+            work_dir,
+            master_wav=master_wav,
+            out_mp4=out_mp4,
+            cover_jpg=cover_jpg,
+            progress_cb=lambda pct, msg: _update_task_progress(task.id, pct, msg),
         )
+    else:
+        await _update_task_progress(task.id, 28, "等待 WebGL 渲染引擎就绪…")
+        async with _RENDER_SEMAPHORE:
+            await _update_task_progress(task.id, 32, "正在逐帧渲染 Three.js 3D 画面…")
+            cmd = [
+                "node",
+                str(_RENDER_CLI_PATH),
+                "--studio-root",
+                str(_STUDIO_STATIC_ROOT),
+                "--work-root",
+                str(work_dir),
+                "--spec",
+                str(synced_spec_path),
+                "--aspect",
+                synced_spec["aspect"],
+                "--fps",
+                str(synced_spec["fps"]),
+                "--out",
+                str(out_mp4),
+                "--cover",
+                str(cover_jpg),
+            ]
+            if master_wav and master_wav.exists():
+                cmd.extend(["--audio", str(master_wav)])
+            if features_json and features_json.exists():
+                cmd.extend(["--features", str(features_json)])
 
-        stderr_lines: list[str] = []
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=str(storage.STATIC_ROOT.parent),
+            )
 
-        async def _read_stdout() -> None:
-            assert proc.stdout is not None
-            async for raw in proc.stdout:
-                line = raw.decode("utf-8", errors="ignore").strip()
-                if line.startswith("PROGRESS:"):
-                    try:
-                        pct = int(line.split(":", 1)[1])
-                        mapped = 32 + int(pct * 0.65)
-                        await _update_task_progress(task.id, mapped, f"正在渲染 3D 画面 ({pct}%)…")
-                    except ValueError:
-                        pass
+            stderr_lines: list[str] = []
 
-        async def _read_stderr() -> None:
-            assert proc.stderr is not None
-            async for raw in proc.stderr:
-                line = raw.decode("utf-8", errors="ignore").strip()
-                if line:
-                    stderr_lines.append(line)
+            async def _read_stdout() -> None:
+                assert proc.stdout is not None
+                async for raw in proc.stdout:
+                    line = raw.decode("utf-8", errors="ignore").strip()
+                    if line.startswith("PROGRESS:"):
+                        try:
+                            pct = int(line.split(":", 1)[1])
+                            mapped = 32 + int(pct * 0.65)
+                            await _update_task_progress(task.id, mapped, f"正在渲染 3D 画面 ({pct}%)…")
+                        except ValueError:
+                            pass
 
-        await asyncio.gather(_read_stdout(), _read_stderr())
-        ret = await proc.wait()
-        if ret != 0 or not out_mp4.exists():
-            tail = " | ".join(stderr_lines[-4:])
-            raise RuntimeError(f"Three.js 渲染失败（退出码 {ret}）：{tail or '请检查 Chrome 与 Node 环境'}")
+            async def _read_stderr() -> None:
+                assert proc.stderr is not None
+                async for raw in proc.stderr:
+                    line = raw.decode("utf-8", errors="ignore").strip()
+                    if line:
+                        stderr_lines.append(line)
+
+            await asyncio.gather(_read_stdout(), _read_stderr())
+            ret = await proc.wait()
+            if ret != 0 or not out_mp4.exists():
+                tail = " | ".join(stderr_lines[-4:])
+                raise RuntimeError(f"Three.js 渲染失败（退出码 {ret}）：{tail or '请检查 Chrome 与 Node 环境'}")
 
     video_url = f"/static/generated/threejs/{run_slug}/final.mp4"
     cover_url = f"/static/generated/threejs/{run_slug}/cover.jpg" if cover_jpg.exists() else None
     spec_url = f"/static/generated/threejs/{run_slug}/synced_spec.json"
 
-    # 成片已落盘：按配音对齐后的真实总时长记账，交由 settle_task 多退少补（失败路径不记账即全额退回）
+    # 成片已落盘：按配音对齐后的真实总时长与渲染档位记账，交由 settle_task 多退少补
     actual_dur = float(synced_spec.get("total_duration") or spec_total_seconds(synced_spec))
     await record_threejs_render_usage(
-        task.id, int(task.requested_by), actual_seconds=actual_dur,
-        fps=int(synced_spec["fps"]), aspect=str(synced_spec["aspect"]),
+        task.id,
+        int(task.requested_by),
+        actual_seconds=actual_dur,
+        fps=int(synced_spec["fps"]),
+        aspect=str(synced_spec["aspect"]),
+        render_engine=render_engine,
     )
 
     return {
         "ok": True,
         "kind": "video",
+        "render_engine": render_engine,
         "progress": 100,
-        "stage": "渲染完成",
+        "stage": "Blender GPU 精渲完成" if render_engine == "blender" else "渲染完成",
         "urls": [video_url],
         "video_url": video_url,
         "cover_url": cover_url,

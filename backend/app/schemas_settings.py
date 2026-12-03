@@ -64,6 +64,7 @@ class AdminModelSettingsOut(BaseModel):
     avatar_price_fen_per_sec: int = 0
     avatar_price_fen_per_sec_720p: int = 0
     threejs_render_fen_per_sec: int = 0
+    blender_render_fen_per_sec: int = 0
     avatar_ai_base_url: str = "https://promptoll.com/v1"
     avatar_ai_api_key: str = ""
     has_avatar_ai_api_key: bool = False
@@ -241,6 +242,7 @@ class AdminModelSettingsPatch(BaseModel):
     avatar_price_fen_per_sec: int | None = Field(default=None, ge=0, le=10000)
     avatar_price_fen_per_sec_720p: int | None = Field(default=None, ge=0, le=10000)
     threejs_render_fen_per_sec: int | None = Field(default=None, ge=0, le=10000)
+    blender_render_fen_per_sec: int | None = Field(default=None, ge=0, le=10000)
     avatar_ai_base_url: str | None = None
     avatar_ai_api_key: str | None = None
     clear_avatar_ai_api_key: bool = False
@@ -411,6 +413,7 @@ def model_config_field_names() -> tuple[str, ...]:
         "avatar_price_fen_per_sec",
         "avatar_price_fen_per_sec_720p",
         "threejs_render_fen_per_sec",
+        "blender_render_fen_per_sec",
         "avatar_ai_base_url",
         "avatar_ai_api_key",
         "avatar_image_model",

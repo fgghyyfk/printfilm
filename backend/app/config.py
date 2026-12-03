@@ -175,8 +175,11 @@ class Settings(BaseSettings):
     threejs_indextts_url: str = ""
     threejs_acestep_url: str = ""
     threejs_audio2face_url: str = ""
-    # Three.js 渲染计费（分/秒，自建算力默认 0）
+    # Three.js 渲染计费（分/秒，自建算力默认 0，回退 1 分/秒）
     threejs_render_fen_per_sec: int = 0
+    # Blender 4.5 GPU 电影级精渲服务地址与计费单价（分/秒，默认 0 时回退 3 分/秒）
+    blender_renderer_url: str = ""
+    blender_render_fen_per_sec: int = 0
     # 团队共用生成槽位，不取代单用户与全站上限。
     task_team_max_concurrency: int = 4
     # Selector 每轮并发非阻塞查询上游的上限（类似 NIO select 就绪 channel 批处理）。

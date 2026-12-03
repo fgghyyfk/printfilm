@@ -1,6 +1,8 @@
-"""Three.js 3D 工作台渲染计费单一真相源：报价、TaskRun 预扣估价与成片实耗记账共用同一套公式。
+"""Three.js / Blender 3D 工作台双档位渲染计费单一真相源：报价、TaskRun 预扣与实耗记账共用同一公式。
 
-口径：渲染费 = max(成片秒数, 2) × 单价（分/秒）× 帧率系数，再乘系统全局 billing_markup；
+口径：渲染费 = max(成片秒数, 2) × 档位单价（分/秒）× 帧率系数，再乘系统全局 billing_markup；
+- 标准版（threejs）：默认 1 分/秒
+- 电影级精渲（blender）：默认 3 分/秒（RTX 3090 EEVEE Next GPU 光影精渲）
 走平台付费 TTS 时再叠加按 billing_est_tts_tokens 估算的配音费（edge-tts / 本地 IndexTTS / 无配音免费）。
 """
 
@@ -8,14 +10,18 @@ from __future__ import annotations
 
 import logging
 import math
-from typing import Any
+from typing import Any, Literal
 
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-# 后台未配置（或配置为 0）时的兜底单价：1 分/秒，3.5 分钟成片约 ¥2.10
+RenderEngine = Literal["threejs", "blender"]
+
+# 标准版（Three.js）默认单价：1 分/秒
 DEFAULT_THREEJS_FEN_PER_SEC = 1
+# 电影级精渲（Blender GPU）默认单价：3 分/秒
+DEFAULT_BLENDER_FEN_PER_SEC = 3
 # 60fps 渲染帧数翻倍，按 1.5 倍系数计费；30fps 为 1.0
 FPS60_MULTIPLIER = 1.5
 # 单片最短计费秒数，与单幕最短时长一致
@@ -24,14 +30,22 @@ MIN_BILLED_SECONDS = 2.0
 DEFAULT_SCENE_SECONDS = 6.0
 
 
-def threejs_rate_fen_per_sec(settings=None) -> int:
-    """返回生效单价（分/秒）：后台/env 配置 > 0 时以配置为准，否则回退默认 1 分/秒。"""
+def normalize_render_engine(engine: str | None) -> RenderEngine:
+    """规范化渲染引擎标识：非法值回退标准版 threejs。"""
+    return "blender" if str(engine or "").strip().lower() == "blender" else "threejs"
+
+
+def threejs_rate_fen_per_sec(settings=None, *, render_engine: str = "threejs") -> int:
+    """返回指定渲染档位的生效单价（分/秒）：后台/env 配置 > 0 时以配置为准，否则用档位默认值。"""
     s = settings or get_settings()
+    eng = normalize_render_engine(render_engine)
+    attr = "blender_render_fen_per_sec" if eng == "blender" else "threejs_render_fen_per_sec"
+    fallback = DEFAULT_BLENDER_FEN_PER_SEC if eng == "blender" else DEFAULT_THREEJS_FEN_PER_SEC
     try:
-        configured = int(getattr(s, "threejs_render_fen_per_sec", 0) or 0)
+        configured = int(getattr(s, attr, 0) or 0)
     except (TypeError, ValueError):
         configured = 0
-    return configured if configured > 0 else DEFAULT_THREEJS_FEN_PER_SEC
+    return configured if configured > 0 else fallback
 
 
 def threejs_fps_multiplier(fps: int | None) -> float:
@@ -39,10 +53,16 @@ def threejs_fps_multiplier(fps: int | None) -> float:
     return FPS60_MULTIPLIER if int(fps or 30) >= 60 else 1.0
 
 
-def threejs_render_cost_fen(total_seconds: float, *, fps: int = 30, settings=None) -> int:
-    """按成片秒数计算渲染成本（分，未乘 billing_markup），至少 1 分。"""
+def threejs_render_cost_fen(
+    total_seconds: float,
+    *,
+    fps: int = 30,
+    render_engine: str = "threejs",
+    settings=None,
+) -> int:
+    """按成片秒数与渲染档位计算渲染成本（分，未乘 billing_markup），至少 1 分。"""
     s = settings or get_settings()
-    rate = threejs_rate_fen_per_sec(s)
+    rate = threejs_rate_fen_per_sec(s, render_engine=render_engine)
     mult = threejs_fps_multiplier(fps)
     return max(1, math.ceil(max(float(total_seconds or 0), MIN_BILLED_SECONDS) * rate * mult - 1e-9))
 
@@ -86,23 +106,26 @@ def estimate_threejs_render_quote(
     fps: int = 30,
     tts_provider: str = "auto",
     voice_id: str = "",
+    render_engine: str = "threejs",
     settings=None,
 ) -> dict[str, Any]:
-    """生成透明报价：渲染费（含加价系数）+ 平台配音费，供报价接口与 TaskRun 预扣共用。"""
+    """生成透明报价：档位渲染费（含加价系数）+ 平台配音费，供报价接口与 TaskRun 预扣共用。"""
     from app.services.billing.pricing import user_charge_fen
 
     s = settings or get_settings()
+    eng = normalize_render_engine(render_engine)
     scenes = (spec or {}).get("scenes") or []
     total_seconds = spec_total_seconds(spec)
     fps_val = int(fps or 30)
-    rate = threejs_rate_fen_per_sec(s)
+    rate = threejs_rate_fen_per_sec(s, render_engine=eng)
     mult = threejs_fps_multiplier(fps_val)
-    render_cost_fen = threejs_render_cost_fen(total_seconds, fps=fps_val, settings=s)
+    render_cost_fen = threejs_render_cost_fen(total_seconds, fps=fps_val, render_engine=eng, settings=s)
     render_charge_fen = user_charge_fen(render_cost_fen, s)
     paid_tts = uses_paid_platform_tts(tts_provider, voice_id)
     tts_charge_fen = _estimate_tts_fen(len(scenes), s) if paid_tts else 0
     return {
         "billing_enabled": bool(getattr(s, "billing_enabled", False)),
+        "render_engine": eng,
         "total_seconds": round(total_seconds, 1),
         "scene_count": len(scenes),
         "fps": fps_val,
@@ -115,17 +138,22 @@ def estimate_threejs_render_quote(
 
 
 async def record_threejs_render_usage(
-    task_id: int, user_id: int, *, actual_seconds: float, fps: int, aspect: str
+    task_id: int,
+    user_id: int,
+    *,
+    actual_seconds: float,
+    fps: int,
+    aspect: str,
+    render_engine: str = "threejs",
 ) -> int:
-    """成片落盘后按实际秒数写入 usage_events，交由 settle_task 多退少补；返回记录的成本（分）。
-
-    与 kepu_avatar._record_avatar_usage 一致：记账失败只记日志不打断交付（结算时按无用量全退）。
-    """
+    """成片落盘后按实际秒数与渲染档位写入 usage_events，交由 settle_task 多退少补。"""
     from app.database import AsyncSessionLocal
     from app.services.billing import record_line
 
+    eng = normalize_render_engine(render_engine)
     fps_val = int(fps or 30)
-    cost_fen = threejs_render_cost_fen(actual_seconds, fps=fps_val)
+    cost_fen = threejs_render_cost_fen(actual_seconds, fps=fps_val, render_engine=eng)
+    model_name = f"blender_eevee_{fps_val}fps" if eng == "blender" else f"threejs_{fps_val}fps"
     try:
         async with AsyncSessionLocal() as db:
             await record_line(
@@ -133,14 +161,19 @@ async def record_threejs_render_usage(
                 user_id=int(user_id),
                 task_run_id=int(task_id),
                 billing_key="threejs_render",
-                provider="threejs",
-                model=f"threejs_{fps_val}fps",
-                raw={"cost_fen": cost_fen, "seconds": round(float(actual_seconds or 0), 2),
-                     "fps": fps_val, "aspect": aspect},
+                provider=eng,
+                model=model_name,
+                raw={
+                    "cost_fen": cost_fen,
+                    "seconds": round(float(actual_seconds or 0), 2),
+                    "fps": fps_val,
+                    "aspect": aspect,
+                    "render_engine": eng,
+                },
                 domain="kepu",
             )
             await db.commit()
     except Exception:  # noqa: BLE001
-        logger.exception("threejs render billing record failed task=%s", task_id)
+        logger.exception("3D render billing record failed task=%s engine=%s", task_id, eng)
         return 0
     return cost_fen

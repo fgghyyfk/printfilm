@@ -282,6 +282,7 @@ async def estimate_task_fen(db: AsyncSession, task: TaskRun, settings: Settings 
                 fps=int(payload.get("fps") or 30),
                 tts_provider=str(payload.get("tts_provider") or "auto"),
                 voice_id=str(payload.get("voice_id") or ""),
+                render_engine=str(payload.get("render_engine") or "threejs"),
                 settings=s,
             )["estimated_fen"]
         if task_type in {"shot_regen_image"}:

@@ -24,7 +24,11 @@ from app.services.threejs_studio import (
     normalize_threejs_spec,
     plan_threejs_spec,
 )
-from app.services.threejs_studio.billing import estimate_threejs_render_quote
+from app.services.threejs_studio.billing import (
+    estimate_threejs_render_quote,
+    threejs_rate_fen_per_sec,
+)
+from app.services.threejs_studio.blender_client import check_blender_health, get_blender_renderer_url
 from app.services.threejs_studio.math_curriculum import (
     ensure_scene_audio,
     get_course_audio_manifest,
@@ -60,6 +64,7 @@ class ThreejsRenderRequest(BaseModel):
     spec: dict[str, Any] = Field(..., description="标准 Three.js 剧本 JSON")
     aspect: str = Field(default="9:16", pattern="^(9:16|16:9)$", description="导出画幅")
     fps: int = Field(default=30, ge=24, le=60, description="导出帧率（30 或 60）")
+    render_engine: str = Field(default="threejs", pattern="^(threejs|blender)$", description="渲染引擎档位：threejs 标准版 | blender 电影级 GPU 精渲")
     voice_id: str = Field(default="", max_length=128, description="配音音色 ID（空则用平台默认）")
     tts_provider: str = Field(default="auto", pattern="^(auto|edge_tts|local_indextts|none)$", description="配音引擎策略")
     bgm_mode: str = Field(default="auto", pattern="^(auto|math_bgm|acestep|none)$", description="背景音乐策略")
@@ -73,6 +78,7 @@ class ThreejsQuoteRequest(BaseModel):
     spec: dict[str, Any] = Field(..., description="标准 Three.js 剧本 JSON")
     aspect: str = Field(default="9:16", pattern="^(9:16|16:9)$", description="导出画幅")
     fps: int = Field(default=30, ge=24, le=60, description="导出帧率（30 或 60）")
+    render_engine: str = Field(default="threejs", pattern="^(threejs|blender)$", description="渲染引擎档位")
     voice_id: str = Field(default="", max_length=128, description="配音音色 ID")
     tts_provider: str = Field(default="auto", pattern="^(auto|edge_tts|local_indextts|none)$", description="配音引擎策略")
     bgm_mode: str = Field(default="auto", pattern="^(auto|math_bgm|acestep|none)$", description="背景音乐策略")
@@ -91,6 +97,7 @@ def _serialize_threejs_task(task: TaskRun) -> dict[str, Any]:
         "error_message": task.error_message,
         "title": res.get("title") or spec.get("series") or "Three.js 科普视频",
         "aspect": res.get("aspect") or payload.get("aspect") or spec.get("aspect") or "9:16",
+        "render_engine": res.get("render_engine") or payload.get("render_engine") or "threejs",
         "duration": res.get("duration") or spec.get("total_duration"),
         "video_url": res.get("video_url"),
         "cover_url": res.get("cover_url"),
@@ -109,8 +116,31 @@ def _serialize_threejs_task(task: TaskRun) -> dict[str, Any]:
     description="无需登录，返回可用 3D 底座、配色主题、吉祥物模式及示例预设剧本。",
 )
 async def catalog() -> dict[str, Any]:
-    """返回前端展示与预览所需的全部底座元数据。"""
-    return get_threejs_catalog()
+    """返回前端展示与预览所需的全部底座元数据，并附带双档位渲染引擎在线状态与单价。"""
+    base_catalog = get_threejs_catalog()
+    blender_status = await check_blender_health()
+    return {
+        **base_catalog,
+        "render_engines": [
+            {
+                "id": "threejs",
+                "name": "标准版（Three.js WebGL）",
+                "badge": "所见即所得",
+                "desc": "与浏览器预览完全一致，速度快、消耗点数低",
+                "rate_fen_per_sec": threejs_rate_fen_per_sec(render_engine="threejs"),
+                "available": True,
+            },
+            {
+                "id": "blender",
+                "name": "电影级精渲（Blender GPU）",
+                "badge": "RTX 3090 光影",
+                "desc": "EEVEE Next 物理光影、次表面粘土质感与柔和阴影，多幕 GPU 并发出片",
+                "rate_fen_per_sec": threejs_rate_fen_per_sec(render_engine="blender"),
+                "available": bool(blender_status.get("available")),
+                "active_jobs": int(blender_status.get("active_jobs") or 0),
+            },
+        ],
+    }
 
 
 @router.get(
@@ -244,7 +274,11 @@ async def quote_render(
 ) -> dict[str, Any]:
     """按剧本时长、帧率与配音策略返回透明报价；未登录时 balance_fen 为 null。"""
     quote = estimate_threejs_render_quote(
-        body.spec, fps=body.fps, tts_provider=body.tts_provider, voice_id=body.voice_id,
+        body.spec,
+        fps=body.fps,
+        tts_provider=body.tts_provider,
+        voice_id=body.voice_id,
+        render_engine=body.render_engine,
     )
     balance: int | None = None
     sufficient = True
@@ -277,6 +311,13 @@ async def submit_render(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    if body.render_engine == "blender":
+        if not get_blender_renderer_url():
+            raise HTTPException(status_code=503, detail="当前未配置 Blender GPU 电影级渲染节点")
+        health = await check_blender_health(force=True)
+        if not health.get("available"):
+            raise HTTPException(status_code=503, detail="Blender GPU 渲染节点暂不在线，请稍后重试或改用标准版")
+
     try:
         task = await create_task(
             db,
@@ -288,6 +329,7 @@ async def submit_render(
                     "spec": normalized,
                     "aspect": normalized["aspect"],
                     "fps": normalized["fps"],
+                    "render_engine": body.render_engine,
                     "voice_id": body.voice_id,
                     "tts_provider": body.tts_provider,
                     "bgm_mode": body.bgm_mode,

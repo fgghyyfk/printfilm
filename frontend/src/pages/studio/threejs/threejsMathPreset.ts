@@ -67,12 +67,13 @@ export function formatYuan(fen: number): string {
   return `¥${(Math.max(0, fen) / 100).toFixed(2)}`
 }
 
-/** 报价明细一行文案，如「约 208 秒 × ¥0.01/秒（30fps）· 含配音与 BGM」。 */
+/** 报价明细一行文案，如「电影级精渲 · 约 208 秒 × ¥0.03/秒（30fps）· 含配音与 BGM」。 */
 export function describeQuote(q: ThreejsQuoteResponse, bgmMode: ThreejsBgmMode): string {
+  const engineLabel = q.render_engine === 'blender' ? '电影级精渲（Blender GPU）' : '标准版（Three.js）'
   const rate = `¥${(q.rate_fen_per_sec / 100).toFixed(2)}/秒`
   const fpsPart = q.fps_multiplier > 1 ? `（${q.fps}fps × ${q.fps_multiplier}）` : `（${q.fps}fps）`
   const extras = [q.tts_fen > 0 ? `平台配音约 ${formatYuan(q.tts_fen)}` : '含配音', bgmMode === 'none' ? '' : 'BGM']
-  return `约 ${Math.round(q.total_seconds)} 秒 × ${rate}${fpsPart} · ${extras.filter(Boolean).join('与')}`
+  return `${engineLabel} · 约 ${Math.round(q.total_seconds)} 秒 × ${rate}${fpsPart} · ${extras.filter(Boolean).join('与')}`
 }
 
 /** 未登录时的登录跳转地址（保留当前路径与全部 URL 参数）。 */

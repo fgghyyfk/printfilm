@@ -437,3 +437,52 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ---------- 双档位渲染引擎卡片（标准版 Three.js vs 电影级精渲 Blender GPU） ---------- */
+.t3-engine-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 700px) { .t3-engine-grid { grid-template-columns: 1fr; } }
+.t3-engine-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1.5px solid var(--pf-border, rgba(148, 163, 184, 0.34));
+  background: rgba(148, 163, 184, 0.05);
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+.t3-engine-card:hover:not(:disabled) { border-color: #145c4b; background: rgba(20, 92, 75, 0.06); }
+.t3-engine-card.is-active {
+  border-color: #145c4b;
+  background: rgba(20, 92, 75, 0.1);
+  box-shadow: 0 0 0 3px rgba(20, 92, 75, 0.12);
+}
+.t3-engine-card.is-cinema.is-active {
+  border-color: #d97706;
+  background: rgba(245, 158, 11, 0.1);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
+}
+.t3-engine-card:disabled { opacity: 0.55; cursor: not-allowed; }
+.t3-engine-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.t3-engine-head strong { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; }
+.t3-engine-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.t3-engine-badge.is-online { background: rgba(16, 185, 129, 0.15); color: #047857; }
+.t3-engine-badge.is-offline { background: rgba(148, 163, 184, 0.2); color: #64748b; }
+.t3-engine-desc { margin: 0; font-size: 12px; opacity: 0.8; line-height: 1.45; }
+.t3-engine-price { font-size: 13px; font-weight: 800; color: #145c4b; }
+.t3-engine-card.is-cinema .t3-engine-price { color: #b45309; }
+.t3-engine-price small { font-weight: 500; opacity: 0.78; }

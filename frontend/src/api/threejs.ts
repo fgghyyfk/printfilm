@@ -25,6 +25,19 @@ export type ThreejsBaseId =
 
 export type ThreejsMascotMode = 'none' | '2d_sprite' | 'procedural'
 
+/** 渲染引擎档位：threejs 标准版（WebGL） / blender 电影级精渲（RTX 3090 EEVEE Next） */
+export type ThreejsRenderEngine = 'threejs' | 'blender'
+
+export interface ThreejsRenderEngineMeta {
+  id: ThreejsRenderEngine
+  name: string
+  badge: string
+  desc: string
+  rate_fen_per_sec: number
+  available: boolean
+  active_jobs?: number
+}
+
 /** 底座一级风格类型：小学数学动画解法 / 卡通微缩风 / 科技信息流 */
 export type ThreejsStyleGroupId = 'math_edu' | 'cartoon' | 'tech'
 
@@ -137,6 +150,8 @@ export interface ThreejsCatalog {
   mascot_modes: ThreejsMascotModeMeta[]
   presets: ThreejsPresetItem[]
   studio_url: string
+  /** 双档位渲染引擎目录与在线状态 */
+  render_engines?: ThreejsRenderEngineMeta[]
 }
 
 export interface ThreejsRenderTask {
@@ -147,6 +162,7 @@ export interface ThreejsRenderTask {
   error_message?: string | null
   title: string
   aspect: '9:16' | '16:9'
+  render_engine?: ThreejsRenderEngine
   duration?: number | null
   video_url?: string | null
   cover_url?: string | null
@@ -171,6 +187,7 @@ export interface ThreejsRenderRequest {
   spec: ThreejsSpec
   aspect: '9:16' | '16:9'
   fps: number
+  render_engine?: ThreejsRenderEngine
   voice_id: string
   tts_provider?: ThreejsTtsProvider
   bgm_mode?: ThreejsBgmMode
@@ -179,11 +196,15 @@ export interface ThreejsRenderRequest {
 }
 
 /** 报价请求体：只含影响价格的参数 */
-export type ThreejsQuoteRequest = Pick<ThreejsRenderRequest, 'spec' | 'aspect' | 'fps' | 'voice_id' | 'tts_provider' | 'bgm_mode'>
+export type ThreejsQuoteRequest = Pick<
+  ThreejsRenderRequest,
+  'spec' | 'aspect' | 'fps' | 'render_engine' | 'voice_id' | 'tts_provider' | 'bgm_mode'
+>
 
 /** 渲染导出报价（金额单位：分） */
 export interface ThreejsQuoteResponse {
   billing_enabled: boolean
+  render_engine?: ThreejsRenderEngine
   total_seconds: number
   scene_count: number
   fps: number
