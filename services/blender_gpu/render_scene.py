@@ -27,6 +27,7 @@ from scene_kit import (  # noqa: E402
     make_pbr_mat,
     setup_studio,
 )
+from builders_extra import EXTRA_BUILDERS  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
@@ -349,6 +350,7 @@ def main() -> None:
         "math_bar_model": build_math_bar_model,
         "math_fraction_pie": build_math_fraction_pie,
         "math_geometry_net": build_math_geometry_net,
+        **EXTRA_BUILDERS,
     }
     builder = builders.get(base)
     if builder is not None:

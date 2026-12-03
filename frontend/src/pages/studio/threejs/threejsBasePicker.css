@@ -13,9 +13,9 @@
 /* ---------- Step A：风格类型大卡片切换栏 ---------- */
 .t3-pk-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-  margin: 0 22px 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 22px 12px;
 }
 .t3-pk-group {
   display: flex;
@@ -50,6 +50,8 @@
 .t3-pk-group.is-cartoon .t3-pk-group-icon { background: linear-gradient(135deg, #f472b6, #fbbf24); }
 .t3-pk-group.is-tech .t3-pk-group-icon { background: linear-gradient(135deg, #0f2a44, #0e7490); }
 .t3-pk-group.is-math_edu .t3-pk-group-icon { background: linear-gradient(135deg, #2563eb, #10b981); }
+.t3-pk-group.is-science_lab .t3-pk-group-icon { background: linear-gradient(135deg, #0284c7, #7c3aed); }
+.t3-pk-group.is-biz_finance .t3-pk-group-icon { background: linear-gradient(135deg, #b45309, #eab308); }
 .t3-pk-group-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .t3-pk-group-text strong { font-size: 15.5px; font-weight: 900; }
 .t3-pk-group-text strong em { font-style: normal; font-weight: 700; font-size: 13px; color: var(--pf-muted, #64748b); }
@@ -139,6 +141,8 @@
 .t3-pk-chip.is-cartoon { background: linear-gradient(90deg, #ec4899, #f59e0b); }
 .t3-pk-chip.is-tech { background: rgba(15, 42, 68, 0.88); }
 .t3-pk-chip.is-math_edu { background: linear-gradient(90deg, #2563eb, #10b981); }
+.t3-pk-chip.is-science_lab { background: linear-gradient(90deg, #0284c7, #7c3aed); }
+.t3-pk-chip.is-biz_finance { background: linear-gradient(90deg, #b45309, #d97706); }
 .t3-pk-chip.is-static { position: static; box-shadow: none; white-space: nowrap; }
 .t3-pk-current,
 .t3-pk-live {

@@ -192,6 +192,14 @@
     import { createMathFractionPieBase } from './bases/math_fraction_pie.js';
     import { createMathGeometryNetBase } from './bases/math_geometry_net.js';
     import { createMathBalanceScaleBase } from './bases/math_balance_scale.js';
+    import { createSciCircuitLabBase } from './bases/sci_circuit_lab.js';
+    import { createSciSolarOrreryBase } from './bases/sci_solar_orrery.js';
+    import { createSciMoleculeBondBase } from './bases/sci_molecule_bond.js';
+    import { createSciOpticsPrismBase } from './bases/sci_optics_prism.js';
+    import { createBizFunnelFlowBase } from './bases/biz_funnel_flow.js';
+    import { createBizCompoundTowerBase } from './bases/biz_compound_tower.js';
+    import { createBizRadarMatrixBase } from './bases/biz_radar_matrix.js';
+    import { createBizSupplyHubBase } from './bases/biz_supply_hub.js';
 
     const params = new URLSearchParams(window.location.search);
     const specUrl = params.get('spec') || '';
@@ -222,6 +230,14 @@
       math_fraction_pie: createMathFractionPieBase,
       math_geometry_net: createMathGeometryNetBase,
       math_balance_scale: createMathBalanceScaleBase,
+      sci_circuit_lab: createSciCircuitLabBase,
+      sci_solar_orrery: createSciSolarOrreryBase,
+      sci_molecule_bond: createSciMoleculeBondBase,
+      sci_optics_prism: createSciOpticsPrismBase,
+      biz_funnel_flow: createBizFunnelFlowBase,
+      biz_compound_tower: createBizCompoundTowerBase,
+      biz_radar_matrix: createBizRadarMatrixBase,
+      biz_supply_hub: createBizSupplyHubBase,
     };
 
     let orchestrator = new StudioOrchestrator(engine, hud, baseRegistry);

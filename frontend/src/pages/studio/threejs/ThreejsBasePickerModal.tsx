@@ -6,7 +6,7 @@
  * 底部「确认选用当前底座」。整片统一与单幕更换共用本组件，由 title/currentBaseId 区分语义。
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Box, Check, Cpu, Eye, GraduationCap, Layers, Play, RotateCcw, Sparkles, X } from 'lucide-react'
+import { Box, Check, Cpu, Eye, FlaskConical, GraduationCap, Layers, Play, RotateCcw, Sparkles, TrendingUp, X } from 'lucide-react'
 import {
   resolveThreejsUrl,
   type ThreejsBaseCategory,
@@ -23,11 +23,13 @@ import './threejsBasePicker.css'
 type GroupFilter = ThreejsStyleGroupId | 'all'
 
 /** Step A 风格类型展示顺序 */
-const GROUP_ORDER: ThreejsStyleGroupId[] = ['math_edu', 'cartoon', 'tech']
+const GROUP_ORDER: ThreejsStyleGroupId[] = ['math_edu', 'science_lab', 'biz_finance', 'cartoon', 'tech']
 
 /** 封面角标上的风格类型短名 */
 const GROUP_CHIP: Record<ThreejsStyleGroupId, string> = {
   math_edu: '小学数学',
+  science_lab: '理化生实验',
+  biz_finance: '商业财经',
   cartoon: '卡通微缩风',
   tech: '科技信息流',
 }
@@ -54,14 +56,21 @@ interface Props {
 
 /** 旧目录缺少 style_groups 时的兜底文案 */
 const FALLBACK_GROUPS: ThreejsStyleGroup[] = [
-  { id: 'math_edu', name: '小学数学动画解法', badge: '1~6年级 / 3D演练', desc: '十格阵、乘法方阵、线段图、分数切分、几何割补与天平方程，同分类多底座串讲 1~6 年级数学' },
-  { id: 'cartoon', name: '卡通微缩风', badge: 'Q版 / 绘本 / 粘土', desc: '明亮亲和、故事感强，适合生活科普、亲子自然、日常避坑与趣味对比' },
-  { id: 'tech', name: '科技信息流', badge: '数据 / 工业 / 拆解', desc: '硬核高级、数据可视化强，适合科技商业、芯片医药、产品溯源与深度测评' },
+  { id: 'math_edu', name: '小学数学动画解法', badge: '1~6年级 / 3D演练', desc: '十格阵、乘法方阵、线段图、分数切分、几何割补与天平方程' },
+  { id: 'science_lab', name: '理化生科学实验', badge: '物理 / 化学 / 天文', desc: '电路通电、天体轨道、分子断键重组与三棱镜色散' },
+  { id: 'biz_finance', name: '商业财经增长', badge: '漏斗 / 复利 / 雷达', desc: '流量漏斗、复利阶梯、六维雷达与商业架构闭环' },
+  { id: 'cartoon', name: '卡通微缩风', badge: 'Q版 / 绘本 / 粘土', desc: '明亮亲和、故事感强，适合生活科普、亲子自然与日常避坑' },
+  { id: 'tech', name: '科技信息流', badge: '数据 / 工业 / 拆解', desc: '硬核高级、数据可视化强，适合芯片医药、产品溯源与测评' },
 ]
 
 /** 底座所属风格类型（未知或缺省视为科技信息流）。 */
 const groupOf = (b: ThreejsBaseMeta): ThreejsStyleGroupId =>
-  b.style_group === 'math_edu' || b.style_group === 'cartoon' ? b.style_group : 'tech'
+  b.style_group === 'math_edu' ||
+  b.style_group === 'science_lab' ||
+  b.style_group === 'biz_finance' ||
+  b.style_group === 'cartoon'
+    ? b.style_group
+    : 'tech'
 
 /** 18 底座「先选类型 → 再选底座」+ 内嵌实时 3D 试看弹窗。 */
 export default function ThreejsBasePickerModal({
@@ -99,7 +108,9 @@ export default function ThreejsBasePickerModal({
   }, [open, onClose])
 
   const groupCounts = useMemo(() => {
-    const counts: Record<GroupFilter, number> = { all: bases.length, math_edu: 0, cartoon: 0, tech: 0 }
+    const counts: Record<GroupFilter, number> = {
+      all: bases.length, math_edu: 0, science_lab: 0, biz_finance: 0, cartoon: 0, tech: 0,
+    }
     for (const b of bases) counts[groupOf(b)] += 1
     return counts
   }, [bases])
@@ -123,9 +134,16 @@ export default function ThreejsBasePickerModal({
       const g = groupMeta(id) ?? FALLBACK_GROUPS.find((f) => f.id === id) ?? FALLBACK_GROUPS[0]
       return { id, name: g.name, badge: g.badge, desc: g.desc }
     }),
-    { id: 'all', name: '全部底座', badge: '数学 + 卡通 + 科技', desc: '一次浏览全部风格，按内容自由混搭' },
+    { id: 'all', name: '全部底座', badge: '五大场景全览', desc: '数学、理化生、商业财经、卡通与科技全部自由混搭' },
   ]
-  const tabIcon = { math_edu: GraduationCap, cartoon: Sparkles, tech: Cpu, all: Layers } as const
+  const tabIcon = {
+    math_edu: GraduationCap,
+    science_lab: FlaskConical,
+    biz_finance: TrendingUp,
+    cartoon: Sparkles,
+    tech: Cpu,
+    all: Layers,
+  } as const
 
   /** 切换一级风格类型（二级分类重置为全部）。 */
   function pickGroup(next: GroupFilter) {

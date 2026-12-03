@@ -20,6 +20,8 @@ THEME_PALETTES: dict[str, tuple[str, str, str, str, str, str]] = {
     "pastel_sky": ("#cfe8fc", "#e6f3fe", "#f59e0b", "#38bdf8", "#fb7185", "#fbbf24"),
     "candy_clay": ("#f7d9e8", "#fcebf4", "#ec4899", "#f472b6", "#38bdf8", "#facc15"),
     "sunny_meadow": ("#d6f2d8", "#eaf9eb", "#f59e0b", "#22c55e", "#f97316", "#38bdf8"),
+    "science_obsidian": ("#061224", "#0c1f3a", "#38bdf8", "#38bdf8", "#f59e0b", "#a855f7"),
+    "finance_gold": ("#14100a", "#1e160d", "#eab308", "#facc15", "#10b981", "#38bdf8"),
 }
 
 BLOCK_COLORS = ("#3b82f6", "#f97316", "#10b981", "#a855f7", "#ec4899", "#0ea5e9", "#eab308")

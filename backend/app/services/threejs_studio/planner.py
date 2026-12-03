@@ -28,7 +28,7 @@ _STYLE_GUIDES: dict[str, str] = {
 
 _SYSTEM_PROMPT = """你是「映创」3D 科普短视频总导演，擅长把任意科普选题或口播文案拆解成 Three.js 科普底座可直接渲染的严格 JSON 剧本。
 
-可用 18 套底座（scene.base 只能取以下 18 个值之一）。1~8 为「科技信息流」风格，9~12 为「卡通微缩风」风格（明亮亲和，适合生活科普/亲子自然/日常避坑），13~18 为「小学数学动画解法」风格（3D 教具演算，适合小学 1~6 年级数学讲题）：
+可用 26 套底座（scene.base 只能取以下 26 个值之一）。1~8 为「科技信息流」，9~12 为「卡通微缩风」，13~18 为「小学数学动画解法」，19~22 为「理化生科学实验」，23~26 为「商业财经增长」：
 1. "knowledge_charts"：3D 柱图/折线图。config: {"chartType":"combo"|"bar"|"line","bars":[{"label":"短签","value":数,"suffix":"%","highlight":bool}],"line":{"color":"#f59e0b","suffix":"%","points":[{"label":"短签","value":数}]}}
 2. "stage_pk"：数据能量柱 PK 舞台。config: {"contenders":[{"name":"名","tag":"英文签","score":1-100,"unit":"分","color":"#ff2e63","winner":bool,"perks":["点1","点2","点3"]}],"interstitials":[{"start":2.4,"end":3.2,"kicker":"结论","bigText":"8字大字","subText":"副标","accent":"#ffe600"}]}
 3. "exploded_anatomy"：3D 爆炸视图拆解。config: {"preset":"skincare_layer"|"chip_module"|"capsule_core","layers":[{"title":"层名","value":"指标","desc":"一句说明","color":"#22d3ee"}]}
@@ -47,8 +47,16 @@ _SYSTEM_PROMPT = """你是「映创」3D 科普短视频总导演，擅长把任
 16. "math_fraction_pie"：分数切分/通分拼图。config: {"left":{"num":1,"den":2},"right":{"num":1,"den":3},"commonDen":6,"op":"add"|"sub","resultLabel":"5/6"}（分母 ≤12）
 17. "math_geometry_net"：几何割补/立体展开。config: {"mode":"parallelogram_cut","base":6,"height":4,"offset":2,"unit":"cm","formula":"S = 底 × 高 = 6 × 4 = 24 cm²"} 或 {"mode":"box_unfold","length":4,"width":3,"boxHeight":2,"unit":"cm","formula":"表面积 = 2 × (4×3 + 4×2 + 3×2) = 52 cm²"}
 18. "math_balance_scale"：天平解方程。config: {"leftX":1-6,"leftUnits":0-30,"rightUnits":0-30,"removeUnits":整数,"variable":"x","unitLabel":"1","equation":"2x + 3 = 11","resultText":"x = 4"}；要求 (rightUnits-removeUnits)/leftX 为整数且等于答案
+19. "sci_circuit_lab"：3D 电路实验室。config: {"mode":"series"|"parallel","voltage":12,"resistance":4,"formula":"I = U / R = 3.0 A"}
+20. "sci_solar_orrery"：3D 天体轨道仪。config: {"central":{"name":"太阳","color":"#f59e0b"},"planets":[{"name":"地球","radius":0.25,"orbit":2.05,"speed":0.95,"color":"#38bdf8","hasMoon":true,"metric":"365天","desc":"说明"}]}
+21. "sci_molecule_bond"：3D 分子化学反应。config: {"equation":"2H₂ + O₂ → 2H₂O","energyLabel":"放热重组反应"}
+22. "sci_optics_prism"：3D 光学棱镜色散。config: {"incidentLabel":"复合白光入射","focalLabel":"380~750nm 折射色散"}
+23. "biz_funnel_flow"：3D 转化漏斗与流量瀑布。config: {"headline":"全链路转化漏斗","stages":[{"label":"曝光","value":"100万","rate":"100%","color":"#38bdf8","desc":"说明"}]} (3~5项)
+24. "biz_compound_tower"：3D 复利阶梯与资产雪球。config: {"rateLabel":"年化 15%","steps":[{"year":"第1年","value":10,"unit":"万","highlight":false}]} (4~7项)
+25. "biz_radar_matrix"：3D 多维能力雷达台。config: {"axes":["性能","续航","价格","生态","外观","售后"],"seriesA":{"name":"方案A","color":"#22d3ee","values":[95,92,84,96,90,94]},"seriesB":{"name":"方案B","color":"#f97316","values":[68,62,75,58,66,60]}}
+26. "biz_supply_hub"：3D 商业闭环与分层架构。config: {"headline":"四层增长飞轮","layers":[{"title":"层名","metric":"核心词","desc":"说明","color":"#38bdf8"}]} (3~4项)
 
-可用 theme：cyber_lab | emerald_bio | neon_pk | warm_studio | clean_light（科技底座）| pastel_sky | candy_clay | sunny_meadow（卡通底座推荐的明亮白天主题）| math_notebook（方格练习本亮色）| math_chalkboard（护眼绿板）（数学底座专用）。
+可用 theme：cyber_lab | emerald_bio | neon_pk | warm_studio | clean_light | pastel_sky | candy_clay | sunny_meadow | math_notebook | math_chalkboard | science_obsidian（理化生推荐）| finance_gold（商业财经推荐）。
 同一条视频尽量不要混搭不同风格类型的底座；卡通底座请搭配卡通主题，数学底座请搭配数学主题。
 数学讲题时：每一幕的算式、KPI 数字、config 数值与字幕必须相互一致且 100% 计算正确，旁白用小学生听得懂的口语，数字写中文读音。
 每幕（scene）结构：
@@ -88,6 +96,10 @@ _COMBO_KEYWORDS: dict[str, tuple[str, ...]] = {
         "分数", "通分", "约分", "分母", "面积", "周长", "平行四边形", "三角形", "梯形", "长方体", "正方体", "表面积",
         "体积", "展开图", "方程", "未知数", "天平", "四年级", "五年级", "六年级", "几何", "割补",
     ),
+    "science_physics_lab": ("电路", "电流", "电压", "电阻", "欧姆", "串联", "并联", "灯泡", "光学", "棱镜", "色散", "折射", "光谱", "物理"),
+    "science_chem_astro": ("化学", "分子", "原子", "化学键", "方程式", "氢气", "氧气", "太阳系", "行星", "地球", "火星", "土星", "天文", "公转", "轨道"),
+    "biz_growth_engine": ("漏斗", "转化率", "私域", "获客", "复购", "电商", "增长", "商业模式", "闭环", "中台", "架构", "运营", "流量"),
+    "biz_wealth_review": ("复利", "理财", "财富", "雪球", "投资", "年化", "财务", "雷达", "横评", "对比", "选品", "测评", "商业", "财经"),
 }
 
 # 组合幕数不足时用于补齐的通用底座轮换顺序（按风格类型区分，同风格优先，避免一条视频风格割裂）
@@ -110,13 +122,18 @@ _MATH_FILLER: tuple[str, ...] = (
     "math_geometry_net",
     "math_balance_scale",
 )
+_SCIENCE_FILLER: tuple[str, ...] = ("sci_circuit_lab", "sci_optics_prism", "sci_molecule_bond", "sci_solar_orrery")
+_BIZ_FILLER: tuple[str, ...] = ("biz_funnel_flow", "biz_compound_tower", "biz_radar_matrix", "biz_supply_hub")
 
 
 def _filler_for(style_group: str) -> tuple[str, ...]:
-    """按组合所属风格类型返回补齐顺序：数学组合只在 6 套数学底座内轮换（不混入科技暗黑底座），
-    卡通组合先补卡通底座，科技组合只在科技底座内轮换。"""
+    """按组合所属风格类型返回补齐顺序，避免一条视频跨风格割裂。"""
     if style_group == "math_edu":
         return _MATH_FILLER
+    if style_group == "science_lab":
+        return _SCIENCE_FILLER + _TECH_FILLER
+    if style_group == "biz_finance":
+        return _BIZ_FILLER + _TECH_FILLER
     return _CARTOON_FILLER + _TECH_FILLER if style_group == "cartoon" else _TECH_FILLER
 
 

@@ -3,6 +3,7 @@
  * AI 生成分镜脚本时由后端按选题自动推荐每幕底座。下方预设区分两块：
  * 「小学数学 1～6 年级动画课程」与「综合科普示例模板」，点击即载入完整剧本直达第 2 步。
  */
+import { useState } from 'react'
 import { GraduationCap, LayoutTemplate, LoaderCircle, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { ThreejsCatalog } from '../../../api/threejs'
@@ -31,6 +32,12 @@ export default function ThreejsTopicStep({
   sceneCount, onSceneCount, planning, onPlan, activePresetId, onApplyPreset,
 }: Props) {
   const { mathCourses, generalPresets } = splitPresets(catalog.presets)
+  const [presetTab, setPresetTab] = useState<'all' | 'science_lab' | 'biz_finance' | 'general'>('all')
+  const visiblePresets = generalPresets.filter((p) => {
+    if (presetTab === 'all') return true
+    if (presetTab === 'general') return !p.group || (p.group !== 'science_lab' && p.group !== 'biz_finance')
+    return p.group === presetTab
+  })
 
   return (
     <>
@@ -153,11 +160,29 @@ export default function ThreejsTopicStep({
 
       <section className="t3-card">
         <div className="t3-card-head">
-          <h2><LayoutTemplate size={17} /> 综合科普示例模板</h2>
-          <span className="t3-muted-line">载入完整剧本，直达第 2 步</span>
+          <h2><LayoutTemplate size={17} /> 多场景示例模板（26 套 3D 底座）</h2>
+          <div className="t3-seg-tabs" role="tablist" aria-label="场景模板分类">
+            {([
+              ['all', '全部'],
+              ['science_lab', '理化生实验'],
+              ['biz_finance', '商业财经'],
+              ['general', '科技与卡通'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={presetTab === id}
+                className={`t3-seg-tab ${presetTab === id ? 'is-active' : ''}`}
+                onClick={() => setPresetTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="t3-preset-grid">
-          {generalPresets.map((p) => (
+          {visiblePresets.map((p) => (
             <button
               key={p.id}
               type="button"

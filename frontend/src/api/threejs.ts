@@ -22,6 +22,14 @@ export type ThreejsBaseId =
   | 'math_fraction_pie'
   | 'math_geometry_net'
   | 'math_balance_scale'
+  | 'sci_circuit_lab'
+  | 'sci_solar_orrery'
+  | 'sci_molecule_bond'
+  | 'sci_optics_prism'
+  | 'biz_funnel_flow'
+  | 'biz_compound_tower'
+  | 'biz_radar_matrix'
+  | 'biz_supply_hub'
 
 export type ThreejsMascotMode = 'none' | '2d_sprite' | 'procedural'
 
@@ -38,8 +46,8 @@ export interface ThreejsRenderEngineMeta {
   active_jobs?: number
 }
 
-/** 底座一级风格类型：小学数学动画解法 / 卡通微缩风 / 科技信息流 */
-export type ThreejsStyleGroupId = 'math_edu' | 'cartoon' | 'tech'
+/** 底座一级风格类型：小学数学 / 理化生实验 / 商业财经 / 卡通微缩风 / 科技信息流 */
+export type ThreejsStyleGroupId = 'math_edu' | 'science_lab' | 'biz_finance' | 'cartoon' | 'tech'
 
 export interface ThreejsStyleGroup {
   id: ThreejsStyleGroupId

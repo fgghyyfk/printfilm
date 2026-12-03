@@ -31,6 +31,14 @@ export const BASE_SHORT_NAMES: Record<ThreejsBaseId, string> = {
   math_fraction_pie: '分数切分',
   math_geometry_net: '几何割补',
   math_balance_scale: '天平方程',
+  sci_circuit_lab: '电路实验',
+  sci_solar_orrery: '天体轨道',
+  sci_molecule_bond: '分子反应',
+  sci_optics_prism: '光学色散',
+  biz_funnel_flow: '转化漏斗',
+  biz_compound_tower: '复利雪球',
+  biz_radar_matrix: '能力雷达',
+  biz_supply_hub: '商业架构',
 }
 
 /** 单幕时长区间（秒）：上限与后端 planner.SCENE_MAX_DURATION 一致，数学课程每幕 28~38 秒 */
