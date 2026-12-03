@@ -1,14 +1,16 @@
 /**
  * 影院级 3D 数学课程播放器弹窗：左侧 studio.html?preview=1 实时渲染整集 3~5 分钟动画
  * （16:9 / 9:16 一键切换、播放暂停、上一幕/下一幕、可拖动总进度条），
- * 右侧章节大纲（实时高亮、点击跳转）+ 本集学习卡片（知识要点、易错提醒、万能口诀）+ 工作台二创入口。
+ * 右侧章节大纲（实时高亮、点击跳转）+ 本集学习卡片（知识要点、易错提醒、万能口诀）+ 工作台二创入口；
+ * 顶栏「老师讲解」开关：edge-tts 温柔女声配音 + 课堂 BGM，与画面字幕逐句同步，自动播放被拦截时一点即响。
  */
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertTriangle, ChevronLeft, ChevronRight, LoaderCircle, Monitor, Pause, Play, Smartphone, Sparkles, X,
+  AlertTriangle, ChevronLeft, ChevronRight, LoaderCircle, Monitor, Pause, Play, Smartphone, Sparkles,
+  Volume2, VolumeX, X,
 } from 'lucide-react'
-import { getMathCourse, resolveThreejsUrl, type MathCurriculumDetail } from '../../../api/threejs'
+import { resolveThreejsUrl } from '../../../api/threejs'
 import { formatClock, useMathCoursePlayer, type PlayerAspect } from './useMathCoursePlayer'
 
 interface Props {
@@ -23,23 +25,11 @@ export default function MathCoursePlayerModal({ courseId, onClose }: Props) {
   return <PlayerDialog key={courseId} courseId={courseId} onClose={onClose} />
 }
 
-/** 播放器主体：加载单集详情并编排舞台、控制条与右侧学习栏。 */
+/** 播放器主体：加载单集详情与配音并编排舞台、控制条与右侧学习栏。 */
 function PlayerDialog({ courseId, onClose }: { courseId: string; onClose: () => void }) {
-  /* 课程详情加载三态 */
-  const [course, setCourse] = useState<MathCurriculumDetail | null>(null)
-  const [error, setError] = useState('')
   const [aspect, setAspect] = useState<PlayerAspect>('16:9')
-  const pv = useMathCoursePlayer(course, aspect)
-  const { toggle, goChapter, activeIdx } = pv
-
-  /* 拉取单集完整 spec */
-  useEffect(() => {
-    let alive = true
-    getMathCourse(courseId)
-      .then((res) => { if (alive) setCourse(res) })
-      .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : '课程加载失败') })
-    return () => { alive = false }
-  }, [courseId])
+  const pv = useMathCoursePlayer(courseId, aspect)
+  const { course, error, toggle, goChapter, activeIdx } = pv
 
   /* 打开期间锁定页面滚动；Esc 关闭、空格播放暂停、左右键切换上一幕/下一幕 */
   useEffect(() => {
@@ -93,6 +83,7 @@ function PlayerDialog({ courseId, onClose }: { courseId: string; onClose: () => 
               </button>
             ))}
           </div>
+          <SoundButton pv={pv} disabled={!course} />
           <button type="button" className="ms-icon-btn" aria-label="关闭播放器" onClick={onClose}><X size={18} /></button>
         </header>
 
@@ -181,5 +172,25 @@ function PlayerDialog({ courseId, onClose }: { courseId: string; onClose: () => 
         </div>
       </section>
     </div>
+  )
+}
+
+/** 顶栏「老师讲解」声音开关：加载中转圈；自动播放被拦截时高亮提示，一点即响。 */
+function SoundButton({ pv, disabled }: { pv: ReturnType<typeof useMathCoursePlayer>; disabled: boolean }) {
+  const { muted, audioLoading, autoplayBlocked, toggleMute, unlockAudio } = pv
+  if (autoplayBlocked) {
+    return (
+      <button type="button" className="ms-sound-btn is-blocked" disabled={disabled} onClick={unlockAudio}>
+        <Volume2 size={14} />点击开启讲解声
+      </button>
+    )
+  }
+  const label = muted ? '已静音' : audioLoading ? '老师备课中…' : '老师讲解'
+  return (
+    <button type="button" className={`ms-sound-btn ${muted ? 'is-muted' : ''}`} aria-pressed={!muted}
+      title={muted ? '点击开启老师讲解' : '点击静音'} disabled={disabled} onClick={toggleMute}>
+      {muted ? <VolumeX size={14} /> : audioLoading ? <LoaderCircle size={14} className="ms-spin" /> : <Volume2 size={14} />}
+      {label}
+    </button>
   )
 }

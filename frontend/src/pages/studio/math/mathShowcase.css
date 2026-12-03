@@ -324,6 +324,36 @@
   cursor: pointer;
 }
 .ms-aspect-switch button.is-active { color: #ffffff; background: var(--ms-green); }
+/* 老师讲解声音开关：默认墨绿浅底，静音灰，自动播放被拦截时琥珀高亮呼吸 */
+.ms-sound-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--ms-line);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ms-green);
+  background: var(--ms-green-soft);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.ms-sound-btn:hover:not(:disabled) { border-color: var(--ms-green); }
+.ms-sound-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ms-sound-btn.is-muted { color: var(--ms-muted); background: #f1f5f4; }
+.ms-sound-btn.is-blocked {
+  color: #ffffff;
+  border-color: #b45309;
+  background: #d97706;
+  animation: ms-sound-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ms-sound-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(217 119 6 / 0.45); }
+  50% { box-shadow: 0 0 0 6px rgb(217 119 6 / 0); }
+}
 .ms-player-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; flex: 1; min-height: 0; }
 .ms-player-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #0b1f1b; }
 .ms-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
@@ -445,5 +475,5 @@
   .ms-clock { min-width: 0; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ms-card, .ms-grade-overview, .ms-player, .ms-modal-backdrop { animation: none; }
+  .ms-card, .ms-grade-overview, .ms-player, .ms-modal-backdrop, .ms-sound-btn.is-blocked { animation: none; }
 }

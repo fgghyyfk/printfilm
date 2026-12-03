@@ -433,3 +433,68 @@ async def test_math_curriculum_api_filters_and_detail():
     with pytest.raises(HTTPException) as exc:
         await math_course_detail("not_exist")
     assert exc.value.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("raw", "spoken"),
+    [
+        ("先看 [[1/2]] 和 [[3/6]]，[[12/5]] 是假分数", "先看2分之1和6分之3，5分之12是假分数"),
+        ("[[3 × 4 = 12]]，再算 [[24 ÷ 8 = 3]]", "3乘4等于12，再算24除以8等于3"),
+        ("[[12 + 5 = 17]] 与 [[17 − 5 = 12]] 和 [[12 - 8]]", "12加5等于17与17减5等于12和12减8"),
+        ("面积是 [[24 cm²]]，边长 [[15.7 cm]]", "面积是24平方厘米，边长15.7厘米"),
+        ("占地 [[6 m²]]，路程 [[3 km]]", "占地6平方米，路程3千米"),
+        ("涨价 [[20%]] 后又降 [[12.5%]]", "涨价百分之20后又降百分之12.5"),
+        ("男生和女生的比是 [[3:2]]", "男生和女生的比是3比2"),
+        ("[[1/2 ≠ 2/3]] → 通分", "2分之1不等于3分之2，变成通分"),
+        ("圆周率 [[π]] 约是 3.14", "圆周率派约是3.14"),
+    ],
+)
+def test_to_spoken_math(raw, spoken):
+    from app.services.threejs_studio.math_curriculum import to_spoken_math
+
+    assert to_spoken_math(raw) == spoken
+
+
+def test_math_audio_manifest_is_readonly_and_reads_cache(tmp_path, monkeypatch):
+    import json
+
+    from app.services.threejs_studio.math_curriculum import audio, get_course_audio_manifest
+
+    monkeypatch.setattr(audio, "AUDIO_ROOT", tmp_path)
+    monkeypatch.setattr(audio, "BGM_PATH", tmp_path / "_bgm.mp3")
+    course = get_math_course("g1_01_make10")
+    empty = get_course_audio_manifest("g1_01_make10")
+    assert empty["course_id"] == "g1_01_make10" and empty["ready_count"] == 0
+    assert empty["total_count"] == course["scene_count"] == len(empty["scenes"])
+    assert all(s["ready"] is False and s["audio_url"] is None and s["cues"] is None for s in empty["scenes"])
+    assert not (tmp_path / "g1_01_make10").exists()  # 只读：不建目录、不合成
+
+    # 伪造第 0 幕缓存，manifest 应识别为就绪
+    scene0 = course["spec"]["scenes"][0]
+    stem = f"scene_00_{audio.scene_cache_hash(scene0['subtitles'], False)}"
+    folder = tmp_path / "g1_01_make10"
+    folder.mkdir()
+    (folder / f"{stem}.mp3").write_bytes(b"ID3")
+    cues = [{"text": s["text"], "start": 0.25, "end": 1.0} for s in scene0["subtitles"]]
+    (folder / f"{stem}.json").write_text(json.dumps({"audio_url": "/x.mp3", "duration": 30.5, "cues": cues}))
+    hit = get_course_audio_manifest("g1_01_make10")
+    assert hit["ready_count"] == 1 and hit["scenes"][0]["ready"] and hit["scenes"][0]["duration"] == 30.5
+    assert hit["scenes"][0]["cues"][0]["text"] == scene0["subtitles"][0]["text"]
+    # 出现 BGM 后缓存 key 变化，旧的纯人声缓存不再命中
+    (tmp_path / "_bgm.mp3").write_bytes(b"ID3")
+    assert get_course_audio_manifest("g1_01_make10")["ready_count"] == 0
+    with pytest.raises(KeyError):
+        get_course_audio_manifest("not_exist")
+
+
+@pytest.mark.asyncio
+async def test_math_audio_api_404s():
+    from fastapi import HTTPException
+
+    from app.api.threejs_studio import math_course_audio_manifest, math_scene_audio
+
+    for call in (math_course_audio_manifest("not_exist"), math_scene_audio("not_exist", 0),
+                 math_scene_audio("g1_01_make10", 99), math_scene_audio("g1_01_make10", -1)):
+        with pytest.raises(HTTPException) as exc:
+            await call
+        assert exc.value.status_code == 404

@@ -303,6 +303,44 @@ export function getMathCourse(courseId: string): Promise<MathCurriculumDetail> {
   return request<MathCurriculumDetail>(`/api/threejs/math-curriculum/${encodeURIComponent(courseId)}`)
 }
 
+/** 老师配音的一句字幕（秒数相对本幕起点，text 保留 [[高亮]] 标记）。 */
+export interface MathAudioCue {
+  text: string
+  start: number
+  end: number
+}
+
+/** 单幕配音：清单中未就绪时 audio_url / duration / cues 为 null。 */
+export interface MathSceneAudioItem {
+  scene_idx: number
+  ready?: boolean
+  audio_url: string | null
+  duration: number | null
+  cues: MathAudioCue[] | null
+  has_bgm?: boolean
+  voice?: string
+}
+
+/** 单集配音缓存清单（只读，不触发合成）。 */
+export interface MathCourseAudioManifest {
+  course_id: string
+  ready_count: number
+  total_count: number
+  scenes: MathSceneAudioItem[]
+}
+
+/** 查询单集各幕老师配音是否已缓存。 */
+export function getMathAudioManifest(courseId: string): Promise<MathCourseAudioManifest> {
+  return request<MathCourseAudioManifest>(`/api/threejs/math-curriculum/${encodeURIComponent(courseId)}/audio-manifest`)
+}
+
+/** 获取某一幕老师配音（未缓存时后端即时合成，可能耗时数秒）。 */
+export function getMathSceneAudio(courseId: string, sceneIdx: number): Promise<MathSceneAudioItem> {
+  return request<MathSceneAudioItem>(
+    `/api/threejs/math-curriculum/${encodeURIComponent(courseId)}/scenes/${sceneIdx}/audio`,
+  )
+}
+
 /** Three.js 工作台与数学案例馆 API 聚合对象。 */
 export const threejsApi = {
   getCatalog: getThreejsCatalog,
@@ -312,4 +350,6 @@ export const threejsApi = {
   listHistory: listThreejsHistory,
   getMathCurriculum,
   getMathCourse,
+  getMathAudioManifest,
+  getMathSceneAudio,
 }

@@ -1,18 +1,18 @@
 /**
- * 数学课程 3D 播放器的 iframe 通信、播放时钟与等比缩放 Hook。
- * - 只响应本播放器 iframe 发出的 STUDIO_HOST_MOUNTED / STUDIO_READY，就绪后推送整集 spec（STUDIO_LOAD_SPEC）
- * - studio.html 不回传播放进度，由本 Hook 自持时钟：播放/暂停/拖动均先 STUDIO_SEEK 对齐再 STUDIO_PLAY
+ * 数学课程 3D 播放器 Hook：加载课程与配音清单、驱动播放引擎、等比缩放舞台。
+ * - 并行拉取单集详情与 audio-manifest，已缓存的幕一次性合并进初始剧本后才推送 STUDIO_LOAD_SPEC
+ * - 播放/音画同步/预取/静音逻辑在 MathPlayerEngine（单实例 <audio>），本 Hook 只做 React 编排
+ * - 课程切换与组件卸载时销毁引擎：pause() + 清空 src，杜绝关闭后仍出声或双轨串音
  * - 原生 1280×720 / 720×1280 按舞台宽高较小比例等比缩放（ResizeObserver），横竖屏切换会重建 iframe
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { MathCourseChapter, MathCurriculumDetail } from '../../../api/threejs'
+import {
+  getMathAudioManifest, getMathCourse, type MathCourseChapter, type MathCurriculumDetail,
+} from '../../../api/threejs'
+import { buildChapters, buildTimeline, toReadyAudio, type ReadySceneAudio } from './mathAudioTimeline'
+import { INITIAL_UI, MathPlayerEngine, type PlayerAspect, type PlayerUiState } from './mathPlayerEngine'
 
-export type PlayerAspect = '16:9' | '9:16'
-
-/** 时钟刷新间隔（毫秒）：10 Hz 足够驱动进度条与章节高亮 */
-const TICK_MS = 100
-/** 跳到某幕时略微越过起点，避免落在上一幕最后一帧 */
-const SEEK_LEAD = 0.05
+export type { PlayerAspect } from './mathPlayerEngine'
 
 /** 根据当前秒数找出正在播放的章节序号。 */
 export function chapterIndexAt(chapters: MathCourseChapter[], sec: number): number {
@@ -28,148 +28,63 @@ export function formatClock(sec: number): string {
 }
 
 /**
- * 管理播放器 iframe 的就绪、推送、播放控制与缩放。
- * @param course 已加载的单集详情（null 表示尚未加载）
+ * 管理课程加载、播放器 iframe 通信、老师配音与缩放。
+ * @param courseId 课程 ID
  * @param aspect 当前画幅
- * @returns iframe/舞台 ref、缩放参数、播放状态与 play/pause/toggle/seek/goChapter 控制函数
+ * @returns 课程/错误、iframe 与舞台 ref、缩放参数、播放与声音状态及控制函数
  */
-export function useMathCoursePlayer(course: MathCurriculumDetail | null, aspect: PlayerAspect) {
+export function useMathCoursePlayer(courseId: string, aspect: PlayerAspect) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
-  const readyRef = useRef(false)
-  /* 自持时钟：offset 为最近一次对齐的秒数，startPerf 为对齐时刻 */
-  const clockRef = useRef({ offset: 0, startPerf: 0, playing: true })
-  /* 最近一次推送剧本时的秒数：iframe 加载完成（STUDIO_READY）才真正从这里开播，届时时钟重新对齐 */
-  const pushedSecRef = useRef(0)
-  const [time, setTime] = useState(0)
-  const [playing, setPlaying] = useState(true)
-  const [loading, setLoading] = useState(true)
+  const engineRef = useRef<MathPlayerEngine | null>(null)
+  /* 课程加载三态 */
+  const [course, setCourse] = useState<MathCurriculumDetail | null>(null)
+  const [error, setError] = useState('')
+  /* 引擎回传的播放 / 声音状态 */
+  const [ui, setUi] = useState<PlayerUiState>(INITIAL_UI)
   const [box, setBox] = useState({ w: 640, h: 360 })
 
-  const total = course?.total_duration || 0
-  const chapters = useMemo(() => course?.chapters || [], [course])
-  const nativeW = aspect === '9:16' ? 720 : 1280
-  const nativeH = aspect === '9:16' ? 1280 : 720
-
-  /** 向 iframe 发送消息（未就绪时忽略）。 */
-  const post = useCallback((msg: Record<string, unknown>) => {
-    const win = iframeRef.current?.contentWindow
-    if (win && readyRef.current) win.postMessage(msg, '*')
-  }, [])
-
-  /** 读取时钟当前秒数。 */
-  const now = useCallback(() => {
-    const c = clockRef.current
-    return c.playing ? c.offset + (performance.now() - c.startPerf) / 1000 : c.offset
-  }, [])
-
-  /** 推送整集剧本并从当前秒数继续（首次就绪或横竖屏重建后调用）。 */
-  const pushSpec = useCallback(() => {
-    if (!course) return
-    const c = clockRef.current
-    const sec = Math.min(now(), Math.max(0, total - SEEK_LEAD))
-    c.offset = sec
-    c.startPerf = performance.now()
-    pushedSecRef.current = sec
-    post({ type: 'STUDIO_LOAD_SPEC', spec: { ...course.spec, aspect }, playing: c.playing, seekSec: sec })
-  }, [course, aspect, total, now, post])
-
-  /** 跳到指定秒数（保持当前播放/暂停状态）。 */
-  const seek = useCallback((sec: number) => {
-    const next = Math.max(0, Math.min(sec, Math.max(0, total - SEEK_LEAD)))
-    const c = clockRef.current
-    c.offset = next
-    c.startPerf = performance.now()
-    post({ type: 'STUDIO_SEEK', sec: next })
-    setTime(next)
-  }, [total, post])
-
-  /** 开始播放：播完后从头开始，否则从当前秒数对齐后继续。 */
-  const play = useCallback(() => {
-    const c = clockRef.current
-    const from = c.offset >= total - 0.3 ? 0 : c.offset
-    c.offset = from
-    c.startPerf = performance.now()
-    c.playing = true
-    post({ type: 'STUDIO_SEEK', sec: from })
-    post({ type: 'STUDIO_PLAY', playing: true })
-    setPlaying(true)
-    setTime(from)
-  }, [total, post])
-
-  /** 暂停：冻结时钟并让画面停在当前帧。 */
-  const pause = useCallback(() => {
-    const c = clockRef.current
-    const at = Math.min(now(), total)
-    c.offset = at
-    c.playing = false
-    post({ type: 'STUDIO_PLAY', playing: false })
-    post({ type: 'STUDIO_SEEK', sec: Math.min(at, Math.max(0, total - SEEK_LEAD)) })
-    setPlaying(false)
-    setTime(at)
-  }, [total, now, post])
-
-  /** 播放 / 暂停切换。 */
-  const toggle = useCallback(() => {
-    if (clockRef.current.playing) pause()
-    else play()
-  }, [play, pause])
-
-  /** 跳到第 idx 幕开头。 */
-  const goChapter = useCallback((idx: number) => {
-    const ch = chapters[Math.max(0, Math.min(idx, chapters.length - 1))]
-    if (ch) seek(ch.start + SEEK_LEAD)
-  }, [chapters, seek])
-
-  /* 换课：时钟归零并自动播放 */
+  /* 每门课一个引擎：并行拉取详情与配音清单，卸载/换课时彻底停声 */
   useEffect(() => {
-    clockRef.current = { offset: 0, startPerf: performance.now(), playing: true }
-    setTime(0)
-    setPlaying(true)
-    pushSpec()
-    // 仅在课程切换时重置；pushSpec 依赖 aspect 变化另由重建流程处理
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [course])
+    let alive = true
+    const engine = new MathPlayerEngine(
+      () => iframeRef.current?.contentWindow,
+      (patch) => { if (alive) setUi((s) => ({ ...s, ...patch })) },
+    )
+    engineRef.current = engine
+    setCourse(null)
+    setError('')
+    setUi(INITIAL_UI)
+    Promise.all([getMathCourse(courseId), getMathAudioManifest(courseId).catch(() => null)])
+      .then(([detail, manifest]) => {
+        if (!alive) return
+        const cached: Array<[number, ReadySceneAudio]> = []
+        for (const item of manifest?.scenes || []) {
+          const ready = toReadyAudio(item)
+          if (ready && item.scene_idx < detail.spec.scenes.length) cached.push([item.scene_idx, ready])
+        }
+        engine.setCourse(detail, cached)
+        setCourse(detail)
+      })
+      .catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : '课程加载失败') })
+    return () => {
+      alive = false
+      engine.destroy()
+      if (engineRef.current === engine) engineRef.current = null
+    }
+  }, [courseId])
 
-  /* 横竖屏切换会重建 iframe，需要重新等待就绪 */
+  /* 横竖屏切换会重建 iframe，引擎冻结时钟等待重新就绪 */
   useEffect(() => {
-    readyRef.current = false
-    setLoading(true)
+    engineRef.current?.setAspect(aspect)
   }, [aspect])
 
   /* 只认本播放器 iframe 的挂载 / 就绪消息 */
   useEffect(() => {
-    function onMsg(event: MessageEvent) {
-      if (event.source !== iframeRef.current?.contentWindow) return
-      if (event.data?.type === 'STUDIO_HOST_MOUNTED') {
-        readyRef.current = true
-        pushSpec()
-      } else if (event.data?.type === 'STUDIO_READY') {
-        // 剧本加载耗时期间画面未动，时钟回到推送秒数重新计时，避免跳过片头
-        const c = clockRef.current
-        c.offset = pushedSecRef.current
-        c.startPerf = performance.now()
-        setTime(c.offset)
-        setLoading(false)
-      }
-    }
+    const onMsg = (event: MessageEvent) => engineRef.current?.handleMessage(event)
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
-  }, [pushSpec])
-
-  /* 播放时钟：刷新进度，播到结尾停在最后一帧 */
-  useEffect(() => {
-    if (!playing || !total) return
-    const timer = window.setInterval(() => {
-      const sec = now()
-      if (sec >= total - SEEK_LEAD) {
-        pause()
-        return
-      }
-      setTime(sec)
-    }, TICK_MS)
-    return () => window.clearInterval(timer)
-  }, [playing, total, now, pause])
+  }, [])
 
   /* 监听舞台尺寸，按宽高较小比例缩放原生分辨率画面 */
   useEffect(() => {
@@ -182,12 +97,32 @@ export function useMathCoursePlayer(course: MathCurriculumDetail | null, aspect:
     return () => ro.disconnect()
   }, [aspect, course])
 
+  /* 配音时间轴：已应用配音的幕用真实时长，章节起点随之重算 */
+  const timeline = useMemo(
+    () => (course ? buildTimeline(course.spec.scenes, ui.applied) : { starts: [], durations: [], total: 0 }),
+    [course, ui.applied],
+  )
+  const chapters = useMemo(() => (course ? buildChapters(course.chapters, timeline) : []), [course, timeline])
+
+  /* 控制函数：统一转发给引擎 */
+  const play = useCallback(() => engineRef.current?.play(), [])
+  const pause = useCallback(() => engineRef.current?.pause(), [])
+  const toggle = useCallback(() => engineRef.current?.toggle(), [])
+  const seek = useCallback((sec: number) => engineRef.current?.seek(sec), [])
+  const goChapter = useCallback((idx: number) => engineRef.current?.goChapter(idx), [])
+  const toggleMute = useCallback(() => engineRef.current?.toggleMute(), [])
+  const unlockAudio = useCallback(() => engineRef.current?.unlockAudio(), [])
+
+  const nativeW = aspect === '9:16' ? 720 : 1280
+  const nativeH = aspect === '9:16' ? 1280 : 720
   const scale = Math.max(0.05, Math.min(box.w / nativeW, box.h / nativeH))
-  const activeIdx = chapterIndexAt(chapters, time)
+  const activeIdx = chapterIndexAt(chapters, ui.time)
 
   return {
-    iframeRef, boxRef, scale, nativeW, nativeH, loading,
-    time, total, playing, activeIdx, chapters,
-    play, pause, toggle, seek, goChapter,
+    course, error,
+    iframeRef, boxRef, scale, nativeW, nativeH, loading: ui.loading,
+    time: ui.time, total: timeline.total, playing: ui.playing, activeIdx, chapters,
+    muted: ui.muted, audioLoading: ui.audioLoading, autoplayBlocked: ui.autoplayBlocked,
+    play, pause, toggle, seek, goChapter, toggleMute, unlockAudio,
   }
 }

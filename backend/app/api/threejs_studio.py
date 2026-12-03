@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -23,7 +24,14 @@ from app.services.threejs_studio import (
     normalize_threejs_spec,
     plan_threejs_spec,
 )
-from app.services.threejs_studio.math_curriculum import get_math_course, get_math_curriculum
+from app.services.threejs_studio.math_curriculum import (
+    ensure_scene_audio,
+    get_course_audio_manifest,
+    get_math_course,
+    get_math_curriculum,
+)
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/threejs", tags=["threejs"])
 
@@ -128,6 +136,37 @@ async def math_course_detail(course_id: str) -> dict[str, Any]:
     if course is None:
         raise HTTPException(status_code=404, detail="数学课程不存在")
     return course
+
+
+@router.get(
+    "/math-curriculum/{course_id}/audio-manifest",
+    summary="查询单集数学课老师配音缓存清单",
+    description="无需登录，只读检查本集各幕配音是否已合成（不触发合成），返回已就绪幕的音频地址、真实时长与句级字幕。",
+)
+async def math_course_audio_manifest(course_id: str) -> dict[str, Any]:
+    """返回本集各幕配音缓存就绪情况。"""
+    try:
+        return get_course_audio_manifest(course_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="数学课程不存在") from exc
+
+
+@router.get(
+    "/math-curriculum/{course_id}/scenes/{scene_idx}/audio",
+    summary="获取（必要时即时合成）某一幕的老师配音",
+    description="无需登录，命中磁盘缓存直接返回；否则用 edge-tts 温柔女声逐句合成并混入课堂 BGM，返回音频地址、真实时长与精确 cues。",
+)
+async def math_scene_audio(course_id: str, scene_idx: int) -> dict[str, Any]:
+    """返回某一幕的配音音频与句级时间轴。"""
+    try:
+        return await ensure_scene_audio(course_id, scene_idx)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="数学课程不存在") from exc
+    except IndexError as exc:
+        raise HTTPException(status_code=404, detail="该幕不存在") from exc
+    except Exception as exc:  # noqa: BLE001 - 合成失败统一转为中文短句，不回传堆栈
+        logger.exception("数学课配音合成失败 %s 第 %s 幕", course_id, scene_idx)
+        raise HTTPException(status_code=502, detail="老师配音生成失败，请稍后重试") from exc
 
 
 @router.post(

@@ -4,8 +4,14 @@
 - configs.py：6 套数学底座 config 构造与校验助手
 - grade1.py ~ grade6.py：各年级 6 集课程数据
 - registry.py：汇总、筛选搜索与单集详情
+- audio.py：edge-tts 老师配音按幕合成、句级对齐、BGM 混音与磁盘缓存
 """
 
+from app.services.threejs_studio.math_curriculum.audio import (
+    ensure_scene_audio,
+    get_course_audio_manifest,
+    to_spoken_math,
+)
 from app.services.threejs_studio.math_curriculum.builder import MATH_DOMAINS, MATH_GRADES
 from app.services.threejs_studio.math_curriculum.registry import (
     MATH_COURSES,
@@ -13,4 +19,7 @@ from app.services.threejs_studio.math_curriculum.registry import (
     get_math_curriculum,
 )
 
-__all__ = ["MATH_COURSES", "MATH_DOMAINS", "MATH_GRADES", "get_math_course", "get_math_curriculum"]
+__all__ = [
+    "MATH_COURSES", "MATH_DOMAINS", "MATH_GRADES", "ensure_scene_audio", "get_course_audio_manifest",
+    "get_math_course", "get_math_curriculum", "to_spoken_math",
+]
