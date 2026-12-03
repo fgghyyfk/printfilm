@@ -7,10 +7,23 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# 成片合成需要 FFmpeg；中文烧录字幕需要文泉驿字体；电商套图排版用思源黑体同源的 Noto CJK
+# 成片合成需要 FFmpeg；中文烧录字幕需要文泉驿字体；电商套图排版用思源黑体同源的 Noto CJK；
+# Three.js 科普底座服务端渲染需要 Node.js + Chromium + puppeteer-core
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg fonts-wqy-zenhei fonts-noto-cjk \
+    && apt-get install -y --no-install-recommends \
+        ffmpeg \
+        fonts-wqy-zenhei \
+        fonts-noto-cjk \
+        nodejs \
+        npm \
+        chromium \
     && rm -rf /var/lib/apt/lists/*
+
+ENV THREEJS_CHROME_PATH=/usr/bin/chromium \
+    THREEJS_PUPPETEER_PATH=/app/node_modules/puppeteer-core
+
+RUN npm install --prefix /app --no-save --registry=https://registry.npmmirror.com puppeteer-core@23.11.1 \
+    && npm cache clean --force
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
