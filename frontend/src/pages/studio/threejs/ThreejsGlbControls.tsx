@@ -5,13 +5,15 @@
  * 以及在线上传用户自己的 .glb 或 Blender .blend（服务端自动转网页 .glb 并立即 60fps 预览）。
  */
 import { useEffect, useRef, useState } from 'react'
-import { Box, LoaderCircle, Upload } from 'lucide-react'
+import { Box, LoaderCircle, Sparkles, Upload } from 'lucide-react'
 import {
   listGlbModels,
   uploadGlbOrBlend,
   type ThreejsGlbModel,
   type ThreejsSceneSpec,
 } from '../../../api/threejs'
+import type { FormaGenerateResponse } from '../../../api/threejsForma'
+import ThreejsFormaModal from './ThreejsFormaModal'
 
 const ANIMATION_MODES = [
   { id: 'turntable', label: '360° 影棚展台' },
@@ -29,6 +31,7 @@ interface Props {
 export default function ThreejsGlbControls({ scene, onChange }: Props) {
   const [models, setModels] = useState<ThreejsGlbModel[]>([])
   const [uploading, setUploading] = useState(false)
+  const [formaOpen, setFormaOpen] = useState(false)
   const [tip, setTip] = useState('')
   const [err, setErr] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -101,19 +104,40 @@ export default function ThreejsGlbControls({ scene, onChange }: Props) {
     }
   }
 
+  function handleApplyFormaModel(res: FormaGenerateResponse) {
+    const created: ThreejsGlbModel = {
+      id: res.id,
+      name: res.name,
+      category: 'AI 精模',
+      desc: `${res.faces} 面 · ${Math.round(res.size / 1024)} KB`,
+      url: res.url,
+      default_animation: 'explode',
+      is_custom: true,
+    }
+    setModels((prev) => [created, ...prev])
+    patchConfig({ modelUrl: res.url, modelName: res.name, animationMode: 'explode' })
+    setErr('')
+    setTip(`已载入 AI 精模「${res.name}」（${res.faces} 面 · ${res.exec_ms.toFixed(1)}ms 水密生成），右侧已实时开启爆炸拆解预览！`)
+  }
+
   return (
     <div className="t3-glb-box">
       <div className="t3-glb-head">
-        <span><Box size={13} /> Blender 精模资产（在线 60fps 实时驱动）</span>
-        <button
-          type="button"
-          className="t3-mini-btn"
-          disabled={uploading}
-          onClick={() => inputRef.current?.click()}
-        >
-          {uploading ? <LoaderCircle size={12} className="sv-spin" /> : <Upload size={12} />}
-          {uploading ? '处理中…' : '上传 .glb / .blend'}
-        </button>
+        <span><Box size={13} /> Blender / Forma 精模资产（在线 60fps 实时驱动）</span>
+        <div className="t3-lint-group">
+          <button type="button" className="t3-mini-btn is-on" onClick={() => setFormaOpen(true)}>
+            <Sparkles size={12} /> AI 造 3D 精模
+          </button>
+          <button
+            type="button"
+            className="t3-mini-btn"
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+          >
+            {uploading ? <LoaderCircle size={12} className="sv-spin" /> : <Upload size={12} />}
+            {uploading ? '处理中…' : '上传 .glb / .blend'}
+          </button>
+        </div>
         <input
           ref={inputRef}
           type="file"
@@ -155,6 +179,7 @@ export default function ThreejsGlbControls({ scene, onChange }: Props) {
 
       {tip && <p className="t3-field-hint">{tip}</p>}
       {err && <p className="t3-glb-err">{err}</p>}
+      <ThreejsFormaModal open={formaOpen} onClose={() => setFormaOpen(false)} onApplyModel={handleApplyFormaModel} />
     </div>
   )
 }

@@ -16,6 +16,7 @@ from app.services.threejs_studio.catalog import (
     THREEJS_COMBOS,
     THREEJS_THEME_IDS,
 )
+from app.services.threejs_studio.spec_lint import lint_threejs_spec
 
 logger = logging.getLogger(__name__)
 
@@ -386,7 +387,8 @@ async def plan_threejs_spec(
             mascot_mode=mascot_mode,
             mascot_image_url=mascot_image_url,
         )
-        return spec, False
+        linted = lint_threejs_spec(spec)
+        return linted["fixed_spec"], False
     except (LlmUnavailableError, Exception) as exc:  # noqa: BLE001
         logger.warning("Three.js spec LLM planning fell back to structured template: %s", exc)
         spec = _build_fallback_spec(

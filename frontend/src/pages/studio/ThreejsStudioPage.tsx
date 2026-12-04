@@ -1,50 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type VoicePreset } from '../../api'
 import {
-  getThreejsCatalog,
-  getThreejsTask,
-  listThreejsHistory,
-  planThreejsSpec,
-  resolveThreejsUrl,
-  submitThreejsRender,
-  type ThreejsBaseMeta,
-  type ThreejsCatalog,
-  type ThreejsComboPreset,
-  type ThreejsMascotMode,
-  type ThreejsRenderEngine,
-  type ThreejsRenderTask,
-  type ThreejsSceneSpec,
-  type ThreejsSpec,
+  getThreejsCatalog, getThreejsTask, listThreejsHistory, planThreejsSpec, resolveThreejsUrl, submitThreejsRender,
+  type ThreejsBaseMeta, type ThreejsCatalog, type ThreejsComboPreset, type ThreejsMascotMode,
+  type ThreejsRenderEngine, type ThreejsRenderTask, type ThreejsSceneSpec, type ThreejsSpec,
 } from '../../api/threejs'
 import AppShell from '../../components/layout/AppShell'
 import ThreejsBasePickerModal from './threejs/ThreejsBasePickerModal'
+import ThreejsFormaModal from './threejs/ThreejsFormaModal'
 import ThreejsOneClickBanner from './threejs/ThreejsOneClickBanner'
 import ThreejsPreviewPanel from './threejs/ThreejsPreviewPanel'
 import ThreejsRenderStep, { type BgmMode } from './threejs/ThreejsRenderStep'
 import ThreejsStepper from './threejs/ThreejsStepper'
 import ThreejsStoryboardStep from './threejs/ThreejsStoryboardStep'
 import ThreejsTopicStep from './threejs/ThreejsTopicStep'
-import {
-  MATH_PRESET_CONFIG,
-  formatYuan,
-  loginHref,
-  ttsProviderForVoice,
-} from './threejs/threejsMathPreset'
+import type { FormaGenerateResponse } from '../../api/threejsForma'
+import { useSpecHistory } from './threejs/useSpecHistory'
+import { MATH_PRESET_CONFIG, formatYuan, loginHref, ttsProviderForVoice } from './threejs/threejsMathPreset'
 import { useStudioEntryLoader, type OneClickInfo } from './threejs/useStudioEntryLoader'
 import {
-  MATH_PRESET_GROUP,
-  THEME_AUTO,
-  appendScene,
-  applyBaseToAll,
-  applyComboToScenes,
-  buildEffectiveSpec,
-  ensureUniqueSceneIds,
-  moveScene,
-  patchScene,
-  removeScene,
-  replaceSceneBase,
-  type StudioAspect,
-  type StudioStep,
+  MATH_PRESET_GROUP, THEME_AUTO, appendScene, applyBaseToAll, applyComboToScenes, buildEffectiveSpec,
+  ensureUniqueSceneIds, moveScene, patchScene, removeScene, replaceSceneBase,
+  type StudioAspect, type StudioStep,
 } from './threejs/threejsStudioModel'
 import { useThreejsPreview } from './threejs/useThreejsPreview'
 import { useThreejsQuote } from './threejs/useThreejsQuote'
@@ -85,6 +62,7 @@ export default function ThreejsStudioPage() {
   const [activeComboId, setActiveComboId] = useState('')
   const [notice, setNotice] = useState('')
   const [picker, setPicker] = useState<PickerTarget | null>(null)
+  const [formaOpen, setFormaOpen] = useState(false)
 
   /* 第 3 步：画面风格与导出参数 */
   const [aspect, setAspect] = useState<StudioAspect>('9:16')
@@ -113,6 +91,8 @@ export default function ThreejsStudioPage() {
 
   const preview = useThreejsPreview({ effectiveSpec, aspect, fps, ready: !loading && Boolean(catalog) })
   const { setActiveIdx, exitSample, jumpToScene } = preview
+  const specHistory = useSpecHistory({ spec, onApplySpec: (next) => setSpec(next) })
+  const { recordSnapshot, clearHistory } = specHistory
 
   /* 第 3 步实时点数报价（剧本 / 帧率 / 渲染档位 / 音色 / BGM / 画幅变化时防抖刷新） */
   const quoteState = useThreejsQuote({ enabled: step === 3, spec: effectiveSpec, aspect, fps, renderEngine, voiceId, bgmMode })
@@ -130,11 +110,12 @@ export default function ThreejsStudioPage() {
   /** 载入一份完整剧本（示例或 AI 规划结果），预览回到第 1 幕。 */
   const loadSpec = useCallback((next: ThreejsSpec) => {
     exitSample(true)
+    clearHistory()
     setSpec(ensureUniqueSceneIds(next))
     setAspect(next.aspect === '16:9' ? '16:9' : '9:16')
     setActiveComboId('')
     setActiveIdx(0)
-  }, [exitSample, setActiveIdx])
+  }, [clearHistory, exitSample, setActiveIdx])
 
   /* 加载 18 套底座目录、音色与历史；默认载入第一个示例让预览窗不空 */
   useEffect(() => {
@@ -256,9 +237,30 @@ export default function ThreejsStudioPage() {
     }
   }
 
-  /** 以纯函数更新剧本。 */
-  function updateSpec(fn: (prev: ThreejsSpec) => ThreejsSpec) {
-    setSpec((prev) => (prev ? fn(prev) : prev))
+  /** 以纯函数更新剧本，并自动记入撤销/重做快照栈。 */
+  function updateSpec(fn: (prev: ThreejsSpec) => ThreejsSpec, forceSnap = false) {
+    setSpec((prev) => {
+      if (!prev) return prev
+      recordSnapshot(prev, forceSnap)
+      return fn(prev)
+    })
+  }
+
+  /** 将 Forma AI 生成的 3D 精模载入当前预览幕（自动切至 glb_showcase 并开启爆炸拆解）。 */
+  function handleApplyFormaModel(model: FormaGenerateResponse) {
+    const idx = preview.activeIdx
+    updateSpec((prev) => patchScene(prev, idx, {
+      base: 'glb_showcase',
+      theme: 'finance_gold',
+      title: prev.scenes[idx]?.title || model.name,
+      config: {
+        ...(prev.scenes[idx]?.config || {}),
+        modelUrl: model.url,
+        modelName: model.name,
+        animationMode: 'explode',
+      },
+    }), true)
+    setNotice(`AI 精模「${model.name}」已载入第 ${idx + 1} 幕（${model.faces} 面 · ${model.exec_ms.toFixed(1)}ms 生成），可直接在右侧 360° 旋转、点选改色或爆炸拆解。`)
   }
 
   /** 弹窗选中底座：整片统一或只换这一幕（均保留文案）。 */
@@ -395,6 +397,13 @@ export default function ThreejsStudioPage() {
                   activeIdx={preview.activeIdx}
                   activeComboId={activeComboId}
                   notice={notice}
+                  canUndo={specHistory.canUndo}
+                  canRedo={specHistory.canRedo}
+                  undoCount={specHistory.undoCount}
+                  onUndo={specHistory.undo}
+                  onRedo={specHistory.redo}
+                  onApplyFixed={(fixed) => { updateSpec(() => ensureUniqueSceneIds(fixed), true); setNotice('已按分镜体检建议完成一键自动修复（可随时按 Cmd/Ctrl+Z 撤销）。') }}
+                  onOpenForma={() => setFormaOpen(true)}
                   onOpenUnifyPicker={() => setPicker({ mode: 'all' })}
                   onApplyCombo={handleCombo}
                   onSceneChange={(idx, patch) => updateSpec((prev) => patchScene(prev, idx, patch))}
@@ -476,6 +485,7 @@ export default function ThreejsStudioPage() {
             onClose={closePicker}
           />
         )}
+        <ThreejsFormaModal open={formaOpen} onClose={() => setFormaOpen(false)} onApplyModel={handleApplyFormaModel} />
       </div>
     </AppShell>
   )

@@ -12,6 +12,7 @@ import type {
 } from '../../../api/threejs'
 import Button from '../../../components/ui/Button'
 import ThreejsSceneCard from './ThreejsSceneCard'
+import ThreejsSpecLintBar from './ThreejsSpecLintBar'
 import { BASE_SHORT_NAMES, MAX_SCENES } from './threejsStudioModel'
 
 interface Props {
@@ -24,6 +25,13 @@ interface Props {
   activeComboId: string
   /** 规划兜底等提示文案 */
   notice: string
+  canUndo: boolean
+  canRedo: boolean
+  undoCount: number
+  onUndo: () => void
+  onRedo: () => void
+  onApplyFixed: (fixed: ThreejsSpec) => void
+  onOpenForma: () => void
   onOpenUnifyPicker: () => void
   onApplyCombo: (combo: ThreejsComboPreset) => void
   onSceneChange: (idx: number, patch: Partial<ThreejsSceneSpec>) => void
@@ -39,6 +47,7 @@ interface Props {
 /** 第 2 步分镜编辑区。 */
 export default function ThreejsStoryboardStep({
   spec, baseMap, combos, activeIdx, activeComboId, notice,
+  canUndo, canRedo, undoCount, onUndo, onRedo, onApplyFixed, onOpenForma,
   onOpenUnifyPicker, onApplyCombo, onSceneChange, onSceneBase, onMove, onRemove,
   onPreviewScene, onAddScene, onBackToTopic, onNext,
 }: Props) {
@@ -64,10 +73,21 @@ export default function ThreejsStoryboardStep({
           </span>
         </div>
         {notice && <div className="t3-notice" role="status">{notice}</div>}
+        <ThreejsSpecLintBar
+          spec={spec}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          undoCount={undoCount}
+          onUndo={onUndo}
+          onRedo={onRedo}
+          onApplyFixed={onApplyFixed}
+          onJumpScene={onPreviewScene}
+          onOpenForma={onOpenForma}
+        />
         <div className="t3-unify-grid">
           <div className="t3-unify-block">
             <div className="t3-unify-title"><Layers size={15} /> 整片统一用一类底座</div>
-            <p>先选小学数学、卡通微缩风或科技信息流，再从 18 套底座里挑一个，所有分镜一键切换（每幕文案保留）。</p>
+            <p>先选小学数学、理化生实验、商业财经、卡通微缩风或科技信息流，再从 27 套底座里挑一个，所有分镜一键切换（每幕文案保留）。</p>
             <Button variant="outline" size="sm" onClick={onOpenUnifyPicker}>打开底座库选择</Button>
           </div>
           <div className="t3-unify-block">
