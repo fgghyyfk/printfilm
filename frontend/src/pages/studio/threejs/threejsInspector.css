@@ -1,0 +1,316 @@
+/* 3D 部件实时检查器与场景业务模块直编样式（纯语义化 t3-ins-* / t3-mod-*，无 Tailwind） */
+
+.t3-ins-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.t3-ins-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.t3-ins-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--pf-muted, #94a3b8);
+}
+
+.t3-ins-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.t3-ins-part-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 150px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.45);
+  color: inherit;
+  font-size: 12px;
+}
+
+.t3-ins-part-select select {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.t3-ins-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  background: rgba(15, 23, 42, 0.56);
+}
+
+.t3-ins-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.t3-ins-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #38bdf8;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t3-ins-head-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.t3-ins-readonly {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--pf-muted, #94a3b8);
+}
+
+.t3-ins-color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.t3-ins-lbl {
+  font-size: 12px;
+  color: var(--pf-muted, #94a3b8);
+}
+
+.t3-ins-color-input {
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.t3-ins-swatches {
+  display: inline-flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.t3-ins-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.t3-ins-swatch.is-on {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #22d3ee;
+}
+
+.t3-ins-sliders,
+.t3-ins-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.t3-ins-xyz {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.t3-ins-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--pf-muted, #94a3b8);
+}
+
+.t3-ins-slider span {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.t3-ins-slider em {
+  font-style: normal;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.t3-ins-slider input[type='range'] {
+  width: 100%;
+  accent-color: #22d3ee;
+}
+
+.t3-ins-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.t3-ins-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- 分镜内嵌业务模块直编器 ---------- */
+.t3-mod-box {
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.3);
+  overflow: hidden;
+}
+
+.t3-mod-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.t3-mod-toggle span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.t3-mod-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.t3-mod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.t3-mod-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.42);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.t3-mod-idx {
+  font-size: 11px;
+  font-weight: 800;
+  color: #38bdf8;
+  padding-bottom: 6px;
+  min-width: 24px;
+}
+
+.t3-mod-fields {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.t3-mod-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 95px;
+  min-width: 80px;
+  font-size: 11px;
+  color: var(--pf-muted, #94a3b8);
+}
+
+.t3-mod-field.is-color {
+  flex: 0 0 46px;
+  min-width: 46px;
+}
+
+.t3-mod-field input {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.55);
+  color: inherit;
+  font-size: 12px;
+}
+
+.t3-mod-field.is-color input {
+  height: 28px;
+  padding: 2px;
+}
+
+/* ---------- 案例馆播放器交互查看卡 ---------- */
+.ms-inspect-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #38bdf8;
+  background: #f0f9ff;
+  color: #0c4a6e;
+  font-size: 12.5px;
+}
+
+.ms-inspect-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ms-inspect-tip {
+  margin: 0;
+  font-size: 12px;
+  color: #0369a1;
+  line-height: 1.5;
+}

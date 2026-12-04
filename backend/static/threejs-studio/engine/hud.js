@@ -52,8 +52,8 @@ export class StudioHUD {
           <div class="hud-step-pill" id="hud-step"></div>
         </div>
         <div class="hud-title-wrap">
-          <div class="hud-title" id="hud-title"></div>
-          <div class="hud-subtitle" id="hud-subtitle"></div>
+          <div class="hud-title" id="hud-title" data-hud-target="title" title="点击编辑幕标题"></div>
+          <div class="hud-subtitle" id="hud-subtitle" data-hud-target="subtitle" title="点击编辑副标题"></div>
         </div>
         <div class="hud-progress-track">
           <div class="hud-progress-fill" id="hud-progress-fill"></div>
@@ -64,7 +64,7 @@ export class StudioHUD {
 
       <div class="hud-bottom">
         <div class="hud-caption-wrap" id="hud-caption-wrap">
-          <div class="hud-caption" id="hud-caption"></div>
+          <div class="hud-caption" id="hud-caption" data-hud-target="caption" title="点击编辑旁白字幕"></div>
         </div>
         <div class="hud-spectrum" id="hud-spectrum"></div>
       </div>
@@ -163,6 +163,7 @@ export class StudioHUD {
           : '';
         return `
           <div class="kpi-card ${kpis.length === 1 ? 'kpi-hero' : ''}"
+               data-hud-target="kpi" data-idx="${i}" title="点击编辑此 KPI 指标"
                style="--kpi-accent:${accent}; opacity:${opacity}; transform:scale(${(scale * pulse).toFixed(4)})">
             <div class="kpi-head">
               <span class="kpi-label">${escapeHtml(k.label || '')}</span>
@@ -220,7 +221,9 @@ export class StudioHUD {
     let svgParts = '';
     let htmlParts = '';
 
+    let calloutIdx = 0;
     for (const c of callouts) {
+      const curIdx = calloutIdx++;
       if (!c.anchor || !c.anchor.visible || (c.opacity ?? 1) <= 0.02) continue;
       const ax = clamp(c.anchor.x, 12, width - 12);
       const ay = clamp(c.anchor.y, 12, height - 12);
@@ -250,6 +253,7 @@ export class StudioHUD {
 
       htmlParts += `
         <div class="callout-card ${c.active ? 'active' : ''}"
+             data-hud-target="callout" data-idx="${curIdx}" title="点击编辑此标注模块"
              style="left:${lx.toFixed(1)}px; top:${ly.toFixed(1)}px; width:${cardW}px; --co:${color}; opacity:${op.toFixed(3)}">
           <div class="callout-head">
             <span class="callout-title">${escapeHtml(c.title || '')}</span>

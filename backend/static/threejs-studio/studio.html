@@ -156,6 +156,51 @@
     #hud-root.theme-light .hud-caption { background: rgba(255, 255, 255, 0.9); border-color: rgba(255, 255, 255, 0.95); color: var(--text); text-shadow: none; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14); }
     #hud-root.theme-light .cap-hl { color: #ffffff; }
     #hud-root.theme-light .spec-bar { opacity: 0.75; }
+
+    /* ---------- 预览交互模式：3D 悬浮提示、自由视角复位胶囊与 HUD 可点选高亮 ---------- */
+    .interact-tooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(8, 16, 32, 0.9);
+      border: 1.5px solid #22d3ee;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .interact-cam-pill {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 65;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1.5px solid #facc15;
+      background: rgba(15, 23, 42, 0.88);
+      color: #fef08a;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .interact-cam-pill:hover { background: rgba(30, 41, 59, 0.96); }
+    #hud-root.interactive-hud [data-hud-target] {
+      pointer-events: auto;
+      cursor: pointer;
+      border-radius: 12px;
+      transition: outline-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    #hud-root.interactive-hud [data-hud-target]:hover {
+      outline: 2px dashed #22d3ee;
+      outline-offset: 4px;
+      box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.18);
+    }
   </style>
   <script type="importmap">
     {
@@ -174,6 +219,7 @@
     import { StudioEngine } from './engine/core.js';
     import { StudioHUD } from './engine/hud.js';
     import { StudioOrchestrator } from './engine/registry.js';
+    import { StudioInteractor } from './engine/interact.js';
     import { createKnowledgeChartsBase } from './bases/knowledge_charts.js';
     import { createStagePKBase } from './bases/stage_pk.js';
     import { createExplodedAnatomyBase } from './bases/exploded_anatomy.js';
@@ -248,6 +294,32 @@
     let playStartPerf = performance.now();
     let rafId = 0;
     let frameCounter = 0;
+    let interactor = null;
+
+    function postParent(payload) {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(payload, '*');
+      }
+    }
+
+    function renderCurrentFrame() {
+      if (!orchestrator || !orchestrator.totalDuration) return;
+      const curT = playing
+        ? (playOffsetSec + (performance.now() - playStartPerf) / 1000) % orchestrator.totalDuration
+        : (orchestrator.lastRenderTime ?? playOffsetSec);
+      orchestrator.renderAt(curT, frameCounter);
+    }
+
+    if (previewMode) {
+      interactor = new StudioInteractor({
+        canvas,
+        hudRoot,
+        engine,
+        getOrchestrator: () => orchestrator,
+        renderNow: renderCurrentFrame,
+        postParent,
+      });
+    }
 
     function clearPreviousSceneGroups() {
       for (const sc of orchestrator.sceneInstances || []) {
@@ -258,16 +330,19 @@
     async function loadSpecObject(spec, audioFeatures = null) {
       clearPreviousSceneGroups();
       orchestrator = new StudioOrchestrator(engine, hud, baseRegistry);
+      if (interactor) {
+        orchestrator.cameraModifier = (cam) => interactor.applyCameraOrbit(cam);
+        orchestrator.afterRenderHook = () => interactor.syncHelpers();
+      }
       await orchestrator.load(spec, audioFeatures);
-      window.__STUDIO__ = { engine, hud, orchestrator, spec };
+      window.__STUDIO__ = { engine, hud, orchestrator, spec, interactor };
       window.renderAt = (t, frameIdx = 0) => orchestrator.renderAt(t, frameIdx);
       playOffsetSec = 0;
       playStartPerf = performance.now();
       window.renderAt(0, 0);
       window.__READY__ = true;
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'STUDIO_READY', totalDuration: orchestrator.totalDuration }, '*');
-      }
+      postParent({ type: 'STUDIO_READY', totalDuration: orchestrator.totalDuration });
+      if (interactor) interactor.emitPartsList();
     }
 
     function tick() {
@@ -278,7 +353,7 @@
       rafId = requestAnimationFrame(tick);
     }
 
-    // Listen for live hot-reload messages from PRINTFILM Studio editor iframe host
+    // Listen for live hot-reload & interactive editing messages from PRINTFILM Studio editor iframe host
     window.addEventListener('message', async (event) => {
       const msg = event.data;
       if (!msg || typeof msg !== 'object') return;
@@ -290,6 +365,7 @@
             playOffsetSec = msg.seekSec;
             playStartPerf = performance.now();
             orchestrator.renderAt(playOffsetSec, 0);
+            if (interactor) interactor.emitPartsList();
           }
         } catch (err) {
           console.error('Live spec reload error:', err);
@@ -298,9 +374,40 @@
         playOffsetSec = msg.sec;
         playStartPerf = performance.now();
         orchestrator.renderAt(playOffsetSec, 0);
+        if (interactor) interactor.emitPartsList();
       } else if (msg.type === 'STUDIO_PLAY') {
+        if (!msg.playing && orchestrator.totalDuration > 0) {
+          playOffsetSec = orchestrator.lastRenderTime ?? playOffsetSec;
+        }
         playing = Boolean(msg.playing);
         playStartPerf = performance.now();
+      } else if (msg.type === 'STUDIO_PATCH_PART' && msg.partId) {
+        const target = orchestrator.sceneInstances?.[msg.sceneIdx] || orchestrator.activeScene;
+        if (target) {
+          target.meta.config = target.meta.config || {};
+          target.meta.config.partOverrides = {
+            ...(target.meta.config.partOverrides || {}),
+            [msg.partId]: { ...(target.meta.config.partOverrides?.[msg.partId] || {}), ...(msg.patch || {}) },
+          };
+          renderCurrentFrame();
+        }
+      } else if (msg.type === 'STUDIO_RESET_PART') {
+        const target = orchestrator.sceneInstances?.[msg.sceneIdx] || orchestrator.activeScene;
+        if (target?.meta?.config?.partOverrides) {
+          if (msg.partId === '*') {
+            delete target.meta.config.partOverrides;
+          } else if (msg.partId) {
+            const next = { ...target.meta.config.partOverrides };
+            delete next[msg.partId];
+            target.meta.config.partOverrides = next;
+          }
+          renderCurrentFrame();
+          if (interactor) interactor.emitPartsList();
+        }
+      } else if (msg.type === 'STUDIO_SELECT_PART' && interactor) {
+        interactor.selectPartById(msg.partId || null);
+      } else if (msg.type === 'STUDIO_RESET_CAMERA' && interactor) {
+        interactor.resetCamera();
       }
     });
 

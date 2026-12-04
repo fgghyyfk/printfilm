@@ -50,6 +50,7 @@ import { useThreejsPreview } from './threejs/useThreejsPreview'
 import { useThreejsQuote } from './threejs/useThreejsQuote'
 import './threejsStudio.css'
 import './threejs/threejsWorkbench.css'
+import './threejs/threejsInspector.css'
 
 /** 渲染任务仍在进行中的状态 */
 const RUNNING_STATUSES = ['pending', 'leased', 'running']
@@ -449,6 +450,8 @@ export default function ThreejsStudioPage() {
               iframeSrc={studioIframeSrc}
               aspect={aspect}
               spec={spec}
+              onScenePatch={(idx, patch) => updateSpec((prev) => patchScene(prev, idx, patch))}
+              onJumpToEdit={() => goStep(2)}
             />
           </div>
         )}

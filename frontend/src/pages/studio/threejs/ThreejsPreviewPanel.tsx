@@ -3,9 +3,10 @@
  * 「第 1 幕..第 N 幕」快捷胶囊，以及底座试看状态条（可一键回到整片剧本）。
  */
 import { Pause, Play, Undo2 } from 'lucide-react'
-import type { ThreejsSpec } from '../../../api/threejs'
+import type { ThreejsSceneSpec, ThreejsSpec } from '../../../api/threejs'
 import type { ThreejsPreviewState } from './useThreejsPreview'
 import type { StudioAspect } from './threejsStudioModel'
+import ThreejsPartInspector from './ThreejsPartInspector'
 
 interface Props {
   preview: ThreejsPreviewState
@@ -13,10 +14,21 @@ interface Props {
   iframeSrc: string
   aspect: StudioAspect
   spec: ThreejsSpec | null
+  /** 直点修改某幕参数（3D 部件覆写 / HUD 文案 / KPI） */
+  onScenePatch?: (sceneIdx: number, patch: Partial<ThreejsSceneSpec>) => void
+  /** 切换到第 2 步精细分镜编辑 */
+  onJumpToEdit?: () => void
 }
 
 /** 实时 3D 预览窗。 */
-export default function ThreejsPreviewPanel({ preview, iframeSrc, aspect, spec }: Props) {
+export default function ThreejsPreviewPanel({
+  preview,
+  iframeSrc,
+  aspect,
+  spec,
+  onScenePatch,
+  onJumpToEdit,
+}: Props) {
   const nativeW = aspect === '9:16' ? 720 : 1280
   const nativeH = aspect === '9:16' ? 1280 : 720
   const scale = (preview.stageBoxWidth / nativeW).toFixed(4)
@@ -77,6 +89,14 @@ export default function ThreejsPreviewPanel({ preview, iframeSrc, aspect, spec }
         {spec && !sampling && (
           <p className="t3-preview-caption">{spec.scenes[preview.activeIdx]?.title || spec.series}</p>
         )}
+
+        <ThreejsPartInspector
+          preview={preview}
+          scene={spec?.scenes[preview.activeIdx] || null}
+          sceneIdx={preview.activeIdx}
+          onScenePatch={onScenePatch}
+          onJumpToEdit={onJumpToEdit}
+        />
       </section>
     </aside>
   )

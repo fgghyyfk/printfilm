@@ -1,4 +1,5 @@
 import { clamp, resolveTheme } from './core.js';
+import { applyPartOverrides, revertFrameDeltas, tagSceneMeshes } from './partOverrides.js';
 
 /**
  * Multi-Base Scene Orchestrator
@@ -13,6 +14,10 @@ export class StudioOrchestrator {
     this.spec = null;
     this.audioFeatures = null;
     this.sceneInstances = [];
+    this.activeScene = null;
+    this.lastRenderTime = 0;
+    this.cameraModifier = null;
+    this.afterRenderHook = null;
   }
 
   async load(spec, audioFeatures = null) {
@@ -44,6 +49,7 @@ export class StudioOrchestrator {
         spec,
       });
       instance.group.visible = false;
+      tagSceneMeshes(instance.group);
       this.engine.scene.add(instance.group);
 
       this.sceneInstances.push({
@@ -137,6 +143,8 @@ export class StudioOrchestrator {
     for (const sc of this.sceneInstances) {
       sc.instance.group.visible = sc === active;
     }
+    this.activeScene = active;
+    this.lastRenderTime = clampedT;
 
     const localT = clamp(clampedT - active.start, 0, active.duration);
     const progress = clamp(localT / Math.max(0.001, active.duration), 0, 1);
@@ -147,6 +155,9 @@ export class StudioOrchestrator {
     this.engine.applyTheme(active.theme);
     this.engine.setStageVisible(active.meta.showStage !== false);
     this.engine.updateAmbient(clampedT, audio.beatEnergy);
+
+    // 先还原上一帧的部件覆写偏移，再运行底座动画，再叠加 scene.config.partOverrides（预览与导出统一生效）
+    revertFrameDeltas(active.instance.group);
 
     // Update active 3D base
     const hudSignals = active.instance.update({
@@ -159,6 +170,10 @@ export class StudioOrchestrator {
       layout,
       theme: active.theme,
     }) || {};
+
+    applyPartOverrides(active.instance.group, active.meta.config?.partOverrides);
+    if (this.cameraModifier) this.cameraModifier(this.engine.camera);
+    if (this.afterRenderHook) this.afterRenderHook();
 
     // Render Three.js frame BEFORE projecting 3D callouts so camera matrices are 100% up-to-date
     this.engine.camera.updateMatrixWorld(true);

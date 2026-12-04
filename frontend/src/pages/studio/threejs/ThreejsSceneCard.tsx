@@ -12,6 +12,7 @@ import {
 import { SCENE_MAX_DURATION, SCENE_MIN_DURATION, subtitlesToText, textToSubtitles } from './threejsStudioModel'
 import { DeAiToolbar } from '../../../components/writing/DeAiToolbar'
 import ThreejsGlbControls from './ThreejsGlbControls'
+import ThreejsModuleDataEditor from './ThreejsModuleDataEditor'
 
 interface Props {
   scene: ThreejsSceneSpec
@@ -121,6 +122,7 @@ export default function ThreejsSceneCard({
         </div>
         {extraKpis > 0 && <p className="t3-field-hint">另有 {extraKpis} 个指标，可在第 3 步高级 JSON 中编辑</p>}
         {scene.base === 'glb_showcase' && <ThreejsGlbControls scene={scene} onChange={onChange} />}
+        <ThreejsModuleDataEditor scene={scene} onChange={onChange} />
 
         <label className="t3-field">
           <span>旁白字幕（一行一句，用 [[关键词]] 高亮）</span>

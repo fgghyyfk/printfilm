@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, LoaderCircle, Monitor, Pause, Play, Smartphone, Sparkles, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Focus, LoaderCircle, Monitor, Pause, Play, RotateCcw, Smartphone, Sparkles, X } from 'lucide-react'
 import { resolveThreejsUrl } from '../../../api/threejs'
 import type { ShowcaseCaseItem } from './showcaseItems'
 import { formatClock, type PlayerAspect } from './useMathCoursePlayer'
@@ -44,6 +44,8 @@ function PresetPlayerDialog({
   const [playing, setPlaying] = useState(true)
   const [time, setTime] = useState(0)
   const [box, setBox] = useState({ w: 640, h: 360 })
+  const [inspectedLabel, setInspectedLabel] = useState('')
+  const [cameraOrbited, setCameraOrbited] = useState(false)
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -95,6 +97,15 @@ function PresetPlayerDialog({
       } else if (event.data?.type === 'STUDIO_READY') {
         setLoading(false)
         lastPerfRef.current = performance.now()
+      } else if (event.data?.type === 'STUDIO_CAMERA_STATE') {
+        setCameraOrbited(Boolean(event.data.active))
+      } else if (event.data?.type === 'STUDIO_SELECT') {
+        if (!event.data.target) setInspectedLabel('')
+        else if (event.data.target === 'part') setInspectedLabel(String(event.data.partLabel || event.data.partId || '3D 部件'))
+        else {
+          const map: Record<string, string> = { title: '幕标题', subtitle: '幕副标题', caption: '旁白高亮字幕', kpi: 'KPI 大字指标', callout: '3D 标注模块' }
+          setInspectedLabel(map[String(event.data.target)] || '场景模块')
+        }
       }
     }
     window.addEventListener('message', onMsg)
@@ -299,6 +310,29 @@ function PresetPlayerDialog({
               <ul className="ms-chip-row">
                 {item.tags.map((t) => <li key={t} className="ms-chip">{t}</li>)}
               </ul>
+            </div>
+
+            <div className="ms-inspect-card">
+              <div className="ms-inspect-head">
+                <strong><Focus size={13} /> {inspectedLabel ? `已选中：${inspectedLabel}` : '3D 画面可交互'}</strong>
+                {cameraOrbited && (
+                  <button type="button" className="ms-btn ms-btn-ghost" onClick={() => post({ type: 'STUDIO_RESET_CAMERA' })}>
+                    <RotateCcw size={12} /> 复位视角
+                  </button>
+                )}
+              </div>
+              <p className="ms-inspect-tip">
+                {inspectedLabel
+                  ? '可左键拖拽 360° 观察此部件细节，或进入工作台直接改色、缩放、隐藏与改文案。'
+                  : '悬停或点击左侧 3D 模型任意部件即可高亮检视，拖拽 360° 旋转、滚轮缩放、双击复位。'}
+              </p>
+              {inspectedLabel && (
+                <div className="ms-inspect-actions">
+                  <Link className="ms-inspect-link" to={item.studioLink(aspect, 2)} onClick={onClose}>
+                    进入工作台直接编辑此部件 →
+                  </Link>
+                </div>
+              )}
             </div>
 
             <div className="ms-cta-group">
