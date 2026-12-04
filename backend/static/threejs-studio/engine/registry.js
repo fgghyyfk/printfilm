@@ -1,5 +1,6 @@
 import { clamp, resolveTheme } from './core.js';
 import { applyPartOverrides, revertFrameDeltas, tagSceneMeshes } from './partOverrides.js';
+import { polishSceneGroup } from './visualPolish.js';
 
 /**
  * Multi-Base Scene Orchestrator
@@ -49,6 +50,7 @@ export class StudioOrchestrator {
         spec,
       });
       instance.group.visible = false;
+      polishSceneGroup(instance.group, theme);
       tagSceneMeshes(instance.group);
       this.engine.scene.add(instance.group);
 

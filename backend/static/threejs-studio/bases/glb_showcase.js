@@ -28,33 +28,63 @@ export async function createGlbShowcaseBase({ engine, config, theme }) {
         { title: 'Three.js 实时驱动', metric: '60fps 在线交互', desc: '浏览器秒开预览，一键支持爆炸拆解', color: theme.secondary || '#f59e0b' },
       ];
 
-  // 影棚发光圆盘展台
+  // 博物馆级三层拉丝钛金 + 黑曜石镜面圆盘展台
+  const pedLower = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.98, 2.15, 0.12, 72),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x0b1220,
+      roughness: 0.26,
+      metalness: 0.8,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12,
+    }),
+  );
+  pedLower.position.y = 0.06;
+  pedLower.name = '黑曜石外圈展台';
+  stage.add(pedLower);
+
   const pedMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0f172a,
-    roughness: 0.22,
-    metalness: 0.65,
-    clearcoat: 0.85,
+    color: 0x111827,
+    roughness: 0.14,
+    metalness: 0.72,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
   });
-  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 0.22, 64), pedMat);
-  pedestal.position.y = 0.11;
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.66, 1.78, 0.16, 72), pedMat);
+  pedestal.position.y = 0.2;
+  pedestal.name = '镜面核心展台';
   stage.add(pedestal);
 
   const rimColor = theme.primary || '#22d3ee';
   const rimRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.82, 0.032, 14, 72),
-    new THREE.MeshBasicMaterial({ color: rimColor, transparent: true, opacity: 0.85 }),
+    new THREE.TorusGeometry(1.74, 0.028, 16, 84),
+    new THREE.MeshStandardMaterial({
+      color: rimColor,
+      emissive: new THREE.Color(rimColor),
+      emissiveIntensity: 1.35,
+      metalness: 0.85,
+      roughness: 0.15,
+    }),
   );
   rimRing.rotation.x = Math.PI / 2;
-  rimRing.position.y = 0.23;
+  rimRing.position.y = 0.285;
+  rimRing.name = '展台发光光环';
   stage.add(rimRing);
 
   // 全息扫描环（floating_scan 模式启用）
   const scanRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.42, 0.028, 12, 64),
-    new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.0 }),
+    new THREE.TorusGeometry(1.42, 0.028, 16, 72),
+    new THREE.MeshStandardMaterial({
+      color: '#22d3ee',
+      emissive: '#22d3ee',
+      emissiveIntensity: 1.6,
+      transparent: true,
+      opacity: 0.0,
+    }),
   );
   scanRing.rotation.x = Math.PI / 2;
   scanRing.position.y = 1.4;
+  scanRing.userData.__ignoreInteract = true;
   stage.add(scanRing);
 
   const modelPivot = new THREE.Group();

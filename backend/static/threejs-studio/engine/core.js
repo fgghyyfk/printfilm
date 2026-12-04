@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildStudioPMREM, makeStudioBackdrop, makeStudioFloorTextures } from './studioEnv.js';
+import { StudioPostFX } from './postfx.js';
+import { THEMES, resolveTheme } from './themes.js';
+
+export { THEMES, resolveTheme };
 
 export const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -24,225 +28,6 @@ export const easeOutElastic = (x) => {
   if (t === 0 || t === 1) return t;
   return Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
 };
-
-export const THEMES = {
-  cyber_lab: {
-    bgTop: '#071326',
-    bgBottom: '#0d2240',
-    fog: 0x091930,
-    floor: 0x0b1c36,
-    gridMain: 0x22d3ee,
-    gridSub: 0x163459,
-    primary: '#22d3ee',
-    secondary: '#f59e0b',
-    accent: '#a855f7',
-    rimA: 0x38bdf8,
-    rimB: 0xf472b6,
-    keyColor: 0xfff8ef,
-    text: '#f8fafc',
-    muted: '#94a3b8',
-    isDark: true,
-  },
-  neon_pk: {
-    bgTop: '#120824',
-    bgBottom: '#230b38',
-    fog: 0x160a2b,
-    floor: 0x170c2e,
-    gridMain: 0xf43f5e,
-    gridSub: 0x3b1d5e,
-    primary: '#ff2e63',
-    secondary: '#00f5d4',
-    accent: '#ffe600',
-    rimA: 0xff2e63,
-    rimB: 0x00f5d4,
-    keyColor: 0xffffff,
-    text: '#ffffff',
-    muted: '#cbd5e1',
-    isDark: true,
-  },
-  emerald_bio: {
-    bgTop: '#041d1a',
-    bgBottom: '#0a332d',
-    fog: 0x062521,
-    floor: 0x082a25,
-    gridMain: 0x34d399,
-    gridSub: 0x134e4a,
-    primary: '#34d399',
-    secondary: '#38bdf8',
-    accent: '#fbbf24',
-    rimA: 0x2dd4bf,
-    rimB: 0x60a5fa,
-    keyColor: 0xf7fffc,
-    text: '#ecfdf5',
-    muted: '#99f6e4',
-    isDark: true,
-  },
-  warm_studio: {
-    bgTop: '#1b1429',
-    bgBottom: '#2d1e3e',
-    fog: 0x211730,
-    floor: 0x241936,
-    gridMain: 0xfbbf24,
-    gridSub: 0x4c2d6e,
-    primary: '#fbbf24',
-    secondary: '#fb7185',
-    accent: '#38bdf8',
-    rimA: 0xf59e0b,
-    rimB: 0xf472b6,
-    keyColor: 0xfff5e4,
-    text: '#fffbeb',
-    muted: '#e2d9f3',
-    isDark: true,
-  },
-  clean_light: {
-    bgTop: '#e8f1fb',
-    bgBottom: '#d7e6f7',
-    fog: 0xdfebf8,
-    floor: 0xdce7f5,
-    gridMain: 0x2563eb,
-    gridSub: 0xb6cde8,
-    primary: '#2563eb',
-    secondary: '#f97316',
-    accent: '#10b981',
-    rimA: 0x60a5fa,
-    rimB: 0xfb923c,
-    keyColor: 0xffffff,
-    text: '#0f172a',
-    muted: '#475569',
-    isDark: false,
-  },
-  // ---------- 卡通微缩风白天主题：柔和浅色天空、暖阳主光、干净地面 ----------
-  pastel_sky: {
-    bgTop: '#dbeafe',
-    bgBottom: '#fef3c7',
-    fog: 0xeaf1fb,
-    floor: 0xf1f5f9,
-    gridMain: 0xbfd7ee,
-    gridSub: 0xe2ebf5,
-    primary: '#0284c7',
-    secondary: '#f97316',
-    accent: '#10b981',
-    rimA: 0x93c5fd,
-    rimB: 0xfdba74,
-    keyColor: 0xfff1d6,
-    text: '#0f2a44',
-    muted: '#475569',
-    isDark: false,
-    cartoon: true,
-  },
-  candy_clay: {
-    bgTop: '#fce7f3',
-    bgBottom: '#fef9c3',
-    fog: 0xfbeef4,
-    floor: 0xfdf2f8,
-    gridMain: 0xf5c6dc,
-    gridSub: 0xfbe4ee,
-    primary: '#ec4899',
-    secondary: '#f59e0b',
-    accent: '#06b6d4',
-    rimA: 0xf9a8d4,
-    rimB: 0xfde68a,
-    keyColor: 0xfff3e0,
-    text: '#4a1d36',
-    muted: '#6b4b5e',
-    isDark: false,
-    cartoon: true,
-  },
-  sunny_meadow: {
-    bgTop: '#dcfce7',
-    bgBottom: '#fef3c7',
-    fog: 0xecfbe9,
-    floor: 0xf0fdf4,
-    gridMain: 0xbbe5c6,
-    gridSub: 0xe0f5e5,
-    primary: '#16a34a',
-    secondary: '#f59e0b',
-    accent: '#0ea5e9',
-    rimA: 0x86efac,
-    rimB: 0xfcd34d,
-    keyColor: 0xfff0cf,
-    text: '#14351f',
-    muted: '#4b5f50',
-    isDark: false,
-    cartoon: true,
-  },
-  // ---------- 小学数学动画解法主题：方格练习本亮色 / 护眼绿板教室 ----------
-  math_notebook: {
-    bgTop: '#f4f8ff',
-    bgBottom: '#e7f1ff',
-    fog: 0xedf4ff,
-    floor: 0xf8fbff,
-    gridMain: 0x93c5fd,
-    gridSub: 0xdbeafe,
-    primary: '#2563eb',
-    secondary: '#f97316',
-    accent: '#10b981',
-    rimA: 0x93c5fd,
-    rimB: 0xfdba74,
-    keyColor: 0xfff6e5,
-    text: '#0f2a5c',
-    muted: '#475569',
-    isDark: false,
-    cartoon: true,
-  },
-  math_chalkboard: {
-    bgTop: '#0f2f24',
-    bgBottom: '#194636',
-    fog: 0x13382b,
-    floor: 0x143b2d,
-    gridMain: 0x34d399,
-    gridSub: 0x1e5642,
-    primary: '#fbbf24',
-    secondary: '#38bdf8',
-    accent: '#fb7185',
-    rimA: 0x34d399,
-    rimB: 0xfbbf24,
-    keyColor: 0xfff8e7,
-    text: '#f0fdf4',
-    muted: '#a7f3d0',
-    isDark: true,
-  },
-  // ---------- 理化生实验室 / 商业财经主题 ----------
-  science_obsidian: {
-    bgTop: '#061224',
-    bgBottom: '#0e2545',
-    fog: 0x081930,
-    floor: 0x0b1f3a,
-    gridMain: 0x38bdf8,
-    gridSub: 0x163459,
-    primary: '#38bdf8',
-    secondary: '#f59e0b',
-    accent: '#a855f7',
-    rimA: 0x22d3ee,
-    rimB: 0xf59e0b,
-    keyColor: 0xf8fafc,
-    text: '#f8fafc',
-    muted: '#94a3b8',
-    isDark: true,
-  },
-  finance_gold: {
-    bgTop: '#14100a',
-    bgBottom: '#241b0e',
-    fog: 0x18130c,
-    floor: 0x1d160d,
-    gridMain: 0xeab308,
-    gridSub: 0x453415,
-    primary: '#facc15',
-    secondary: '#10b981',
-    accent: '#38bdf8',
-    rimA: 0xfbbf24,
-    rimB: 0x34d399,
-    keyColor: 0xfff8e1,
-    text: '#fefce8',
-    muted: '#d6c7a1',
-    isDark: true,
-  },
-};
-
-export function resolveTheme(themeName, overrides = {}) {
-  const base = THEMES[themeName] || THEMES.cyber_lab;
-  return { ...base, ...overrides };
-}
 
 export function makeSoftParticleTexture(size = 64) {
   const c = document.createElement('canvas');
@@ -309,10 +94,10 @@ export class StudioEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.65;
-    pmrem.dispose();
+    this._envDark = buildStudioPMREM(this.renderer, true);
+    this._envLight = buildStudioPMREM(this.renderer, false);
+    this.scene.environment = this._envDark;
+    this.scene.environmentIntensity = 1.15;
 
     this.camera = new THREE.PerspectiveCamera(
       this.isPortrait ? 44 : 38,
@@ -326,6 +111,7 @@ export class StudioEngine {
     this._initLights();
     this._initStage();
     this._initParticles();
+    this.postfx = new StudioPostFX(this.renderer, this.width, this.height);
 
     this.currentThemeKey = '';
     this.applyTheme(THEMES.cyber_lab);
@@ -334,41 +120,50 @@ export class StudioEngine {
   }
 
   _initLights() {
-    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.85);
+    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.72);
     this.scene.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xfff8ef, 2.1);
-    this.keyLight.position.set(6, 11, 8);
+    this.keyLight = new THREE.DirectionalLight(0xfff8ef, 2.35);
+    this.keyLight.position.set(6.5, 12.5, 8.5);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(2048, 2048);
     this.keyLight.shadow.camera.near = 1;
-    this.keyLight.shadow.camera.far = 36;
-    const d = 10;
+    this.keyLight.shadow.camera.far = 38;
+    const d = 10.5;
     this.keyLight.shadow.camera.left = -d;
     this.keyLight.shadow.camera.right = d;
     this.keyLight.shadow.camera.top = d;
     this.keyLight.shadow.camera.bottom = -d;
-    this.keyLight.shadow.bias = -0.0005;
+    this.keyLight.shadow.bias = -0.0003;
+    this.keyLight.shadow.normalBias = 0.025;
     this.scene.add(this.keyLight);
 
-    this.rimLightA = new THREE.DirectionalLight(0x38bdf8, 1.35);
-    this.rimLightA.position.set(-8, 5, -6);
+    this.rimLightA = new THREE.DirectionalLight(0x38bdf8, 1.65);
+    this.rimLightA.position.set(-8.5, 5.5, -6.5);
     this.scene.add(this.rimLightA);
 
-    this.rimLightB = new THREE.DirectionalLight(0xf472b6, 0.95);
-    this.rimLightB.position.set(8, 4, -7);
+    this.rimLightB = new THREE.DirectionalLight(0xf472b6, 1.25);
+    this.rimLightB.position.set(8.5, 4.5, -7.2);
     this.scene.add(this.rimLightB);
+
+    // 柔和底部轮廓补光，突出倒角与玻璃厚边
+    this.fillLight = new THREE.PointLight(0x38bdf8, 1.2, 18, 1.6);
+    this.fillLight.position.set(0, 2.2, 6.2);
+    this.scene.add(this.fillLight);
   }
 
   _initStage() {
     this.stageGroup = new THREE.Group();
     this.scene.add(this.stageGroup);
 
-    const floorGeo = new THREE.CircleGeometry(28, 64);
-    this.floorMat = new THREE.MeshStandardMaterial({
-      color: 0x0b1c36,
-      roughness: 0.52,
-      metalness: 0.28,
+    const floorGeo = new THREE.CircleGeometry(30, 96);
+    this.floorMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.42,
+      metalness: 0.25,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 1.25,
     });
     this.floorMesh = new THREE.Mesh(floorGeo, this.floorMat);
     this.floorMesh.rotation.x = -Math.PI / 2;
@@ -376,17 +171,11 @@ export class StudioEngine {
     this.floorMesh.receiveShadow = true;
     this.stageGroup.add(this.floorMesh);
 
-    this.gridHelper = new THREE.GridHelper(32, 32, 0x22d3ee, 0x163459);
-    this.gridHelper.position.y = 0.002;
-    this.gridHelper.material.transparent = true;
-    this.gridHelper.material.opacity = 0.28;
-    this.stageGroup.add(this.gridHelper);
-
-    const ringGeo = new THREE.RingGeometry(4.6, 4.72, 96);
+    const ringGeo = new THREE.RingGeometry(4.55, 4.64, 128);
     this.stageRingMat = new THREE.MeshBasicMaterial({
       color: 0x22d3ee,
       transparent: true,
-      opacity: 0.25,
+      opacity: 0.34,
       side: THREE.DoubleSide,
     });
     this.stageRing = new THREE.Mesh(ringGeo, this.stageRingMat);
@@ -434,32 +223,37 @@ export class StudioEngine {
     if (this.scene.background && this.scene.background.dispose) {
       this.scene.background.dispose();
     }
-    this.scene.background = makeBackdropTexture(theme.bgTop, theme.bgBottom);
-    this.scene.fog = new THREE.FogExp2(theme.fog, 0.032);
+    this.scene.background = makeStudioBackdrop(theme);
+    this.scene.environment = theme.isDark ? this._envDark : this._envLight;
+    this.scene.environmentIntensity = theme.cartoon ? 0.92 : theme.isDark ? 1.25 : 1.05;
+    this.scene.fog = new THREE.FogExp2(theme.fog, theme.cartoon ? 0.018 : 0.026);
 
-    this.floorMat.color.setHex(theme.floor);
+    if (this.floorMat.map) this.floorMat.map.dispose();
+    if (this.floorMat.roughnessMap) this.floorMat.roughnessMap.dispose();
+    const floorTex = makeStudioFloorTextures(theme);
+    this.floorMat.map = floorTex.map;
+    this.floorMat.roughnessMap = floorTex.roughnessMap;
+    this.floorMat.color.setHex(0xffffff);
+    this.floorMat.roughness = theme.cartoon ? 0.88 : 0.48;
+    this.floorMat.metalness = theme.cartoon ? 0.02 : 0.16;
+    this.floorMat.clearcoat = theme.cartoon ? 0.06 : 0.42;
+    this.floorMat.envMapIntensity = theme.cartoon ? 0.45 : 0.42;
+    this.floorMat.needsUpdate = true;
+
     this.stageRingMat.color.set(theme.primary);
     this.particleMat.color.set(theme.primary);
     this.particleMat.blending = theme.isDark ? THREE.AdditiveBlending : THREE.NormalBlending;
 
-    this.stageGroup.remove(this.gridHelper);
-    this.gridHelper.geometry.dispose();
-    this.gridHelper = new THREE.GridHelper(32, 32, theme.gridMain, theme.gridSub);
-    this.gridHelper.position.y = 0.002;
-    this.gridHelper.material.transparent = true;
-    this.gridHelper.material.opacity = theme.cartoon ? 0.16 : theme.isDark ? 0.24 : 0.32;
-    this.stageGroup.add(this.gridHelper);
-
     this.keyLight.color.setHex(theme.keyColor);
     this.rimLightA.color.setHex(theme.rimA);
     this.rimLightB.color.setHex(theme.rimB);
-    this.hemiLight.intensity = theme.isDark ? 0.85 : 1.25;
-    // 卡通白天主题：哑光干净地面、柔和舞台圈、略降曝光避免浅色粘土过曝
-    this.floorMat.setValues({ roughness: theme.cartoon ? 0.92 : 0.52, metalness: theme.cartoon ? 0 : 0.28 });
+    this.fillLight.color.set(theme.primary);
+    this.fillLight.intensity = theme.isDark ? 1.15 : 0.45;
+    this.hemiLight.intensity = theme.isDark ? 0.72 : 1.15;
     this.hemiLight.color.setHex(theme.cartoon ? 0xfffbeb : 0xdbeafe);
     this.hemiLight.groundColor.setHex(theme.cartoon ? 0xc7d2fe : 0x0f172a);
     this.renderer.toneMappingExposure = theme.cartoon ? 1.02 : 1.12;
-    this.scene.fog.density = theme.cartoon ? 0.022 : 0.032;
+    this.postfx?.setTheme(theme);
   }
 
   setStageVisible(visible) {
@@ -489,6 +283,7 @@ export class StudioEngine {
     this.camera.fov = this.isPortrait ? 45 : 38;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+    this.postfx?.resize(width, height);
   }
 
   getLayout() {
@@ -516,6 +311,10 @@ export class StudioEngine {
   }
 
   render() {
-    this.renderer.render(this.scene, this.camera);
+    if (this.postfx?.enabled && !this.lightTheme) {
+      this.postfx.render(this.scene, this.camera);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }
