@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.api import auth, billing, billing_stripe, capabilities, cli, creation, projects, site, tasks, templates, tools
+from app.api import auth, billing, billing_stripe, capabilities, creation, projects, site, tasks, templates, tools
 from app.api import teams, team_billing, team_content, team_edit_locks
 from app.api import project_avatar, threejs_forma, threejs_studio, writing
 from app.api import ecom_elements, ecom_hub, ecom_jobs, ecom_products, ecom_scenes, ecom_set
@@ -128,7 +128,6 @@ app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 app.include_router(auth.router, prefix="/api")
 app.include_router(capabilities.router, prefix="/api")
-app.include_router(cli.router, prefix="/api")
 app.include_router(site.router, prefix="/api")
 app.include_router(templates.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
@@ -411,24 +410,6 @@ async def _apply_schema_patches(engine_override: AsyncEngine | None = None) -> N
         if "billing_status" not in trcols:
             await conn.execute(text("ALTER TABLE task_runs ADD COLUMN billing_status VARCHAR(16) DEFAULT 'none'"))
         await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_task_runs_queue_due ON task_runs (queue_type, status, next_action_at, priority, id)"))
-
-        # 个人 API 密钥表（CLI 与智能体鉴权，幂等建表以兼容老库）
-        await conn.execute(text("""
-            CREATE TABLE IF NOT EXISTS user_api_keys (
-                id SERIAL PRIMARY KEY,
-                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                name VARCHAR(80) NOT NULL,
-                key_prefix VARCHAR(32) NOT NULL,
-                key_hash VARCHAR(64) NOT NULL UNIQUE,
-                scopes JSON DEFAULT '["*"]',
-                last_used_at TIMESTAMPTZ,
-                expires_at TIMESTAMPTZ,
-                revoked_at TIMESTAMPTZ,
-                created_at TIMESTAMPTZ DEFAULT NOW()
-            )
-        """))
-        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_user_api_keys_user_id ON user_api_keys (user_id)"))
-        await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_user_api_keys_key_prefix ON user_api_keys (key_prefix)"))
 
         # Drop leftover worker-era columns that block the new task platform.
         legacy_task_run_cols = (
