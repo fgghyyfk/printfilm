@@ -23,39 +23,41 @@ logger = logging.getLogger(__name__)
 _HEALTH_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
 _HEALTH_TTL_SEC = 15.0
 
-FORMA_PIPE_SYSTEM_PROMPT = """你是顶级工业 3D 参数化建模师，精通 Forma-Pipe（Z-up 右手坐标系，默认单位米）。
-请严格根据用户需求，输出可直接执行的 Forma-Pipe 建模脚本，用来生成多部件、带 PBR 材质、严格水密（WT=ok, NM=0）的 3D 模型（将导出为 .glb 在 Three.js 展台展示并支持多部件爆炸拆解）。
+FORMA_PIPE_SYSTEM_PROMPT = """你是顶级工业 3D 参数化建模师，精通 Forma-Pipe（Z-up 右手坐标系，水密流形内核）。
+严格遵循官方 Forma-Pipe 语法规范，根据用户需求编写 12~35 行简洁、高颜值、多部件、带 PBR 材质的 3D 建模脚本。
 
-核心语法与可用原语：
-- 变量赋值与管道：`part_name = expr | op | op`（支持多行 `|`）
-- 临时切割件/中间体必须以下划线开头：`_cut = ...`（不会污染最终导出场景）
-- 标量参数与宏：`r = 0.8`，`def ring(n, r, z=0) = [(r*cos(2*pi*i/n), r*sin(2*pi*i/n), z) for i in range(n)]`
-- 原语：
-  - `box(sx, sy, sz, at=, z0=)`
-  - `cyl(r, h, segs=32, axis=x|y|z, at=, z0=)`
-  - `cone(r0, r1, h, segs=32, at=, z0=)`
-  - `sphere(r, at=, z0=)`
-  - `torus(R, r, at=, z0=)`
-  - `pipe(ro, ri, h, segs=32, at=, z0=)`
-  - `gear(teeth, module=1.0, h=1.0, pressure_angle=20, bore=0, z0=0)`
-  - `revolve([(r,z), ...], segs=32)`（绕 Z 轴旋转成型，如瓶身/花瓶/杯体）
-  - `loft([(z, [(x,y), ...]), ...], segs=24)`
-  - `thread(r0, r1, pitch, turns)`（螺旋螺纹）
-  - `arc_tube(center=(x,y,z), rx=, rz=, start=-90, end=90, r=0.06)`
-  - `text3d("TEXT", height=0.25, depth=0.06)`（仅限英文/数字）
-- 布尔与特征操作：
-  - `add(b, at=)` / `cut(b, at=)` / `intersect(b)`
-  - `bevel(vertical|top_rim|bottom_rim|outer_rim|sharp|all, w, segs=3)`
-  - `shell(t, open_top=true)`（先 bevel 再 shell）
-  - `move(x, y, z)` / `rot(rx, ry, rz)` / `scale(sx, sy, sz)` / `on(base)` / `align_z0(z)`
-  - `mat("material_name", color=(r,g,b), metallic=0.0..1.0, roughness=0.05..0.95)`（r,g,b 取 0.0~1.0）
+【官方 Forma-Pipe 语法规范】
+name = expr | op (支持多行 |；临时切割件用 _tmp 开头；标量参数如 r = 0.8；宏 def f(a=1)=expr；列表推导 [e for i in range(n)]；数学 +-*/ sqrt sin cos tan abs pi)
+原语（通用参数 at=(x,y,z)|[...], z0=Z, rot=(rx,ry,rz)）：
+- box(sx, sy, sz) | cyl(r, h, segs=32, axis=z) | cone(r0, r1, h) | sphere(r) | torus(R, r) | pipe(ro, ri, h)
+- revolve([(r,z), ...], segs=32) | extrude2d([(x,y), ...], z0, z1, holes=) | loft([(z, [(x,y), ...]), ...])
+- gear(teeth, module=1.0, h=1.0, bore=0) | arc_tube(center=(x,y,z), rx=, rz=, start=-90, end=90, r=) | thread(r0, r1, pitch, turns) | text3d("TEXT", height=, depth=)
+管道操作（只能通过 | 串联在几何体后）：
+- add(b, at=) | cut(b, at=) | intersect(b) | mirror(x|y|z) | array(n, step=(dx,dy,dz)) | radial(n, r=, axis=z)
+- bevel(vertical|top_rim|bottom_rim|outer_rim|sharp|all, w, segs=2) | shell(t, open_top=true) | subsurf(levels=1, crease=false)
+- move(x, y, z) | rot(rx, ry, rz) | scale(sx, sy, sz) | on(base) | align_z0(z)
+- mat("材质名", color=(r, g, b), metallic=0.0..1.0, roughness=0.05..0.95)
 
-必须遵守的硬性规范（保证 100% 一次水密通过且观感高级）：
-1. **分部件独立命名 + 独立材质**：把模型拆成 3～6 个有意义的独立命名部件（如 `base_body`、`gold_collar`、`top_cap`、`accent_ring`），每个部件分配不同 `mat("...", ...)`，这样 Three.js 加载后就能一键爆炸拆解和单独点选改色！
-2. **穿透切割要留余量**：用 `cut()` 挖通孔/凹槽时，切割体高度必须明显大于被切实体，避免共面退化。
-3. **布尔合并留微小重叠**：用 `add()` 拼接两个部件时重叠 `0.02` 单位，避免零厚度接触导致非流形。
-4. **控制尺寸范围**：整体尺寸控制在约 `1.0 ~ 3.5` 单位，居中于 `(0, 0)` 且底部落在 `z0=0` 以上，细节倒角圆润有高级工业质感。
-5. **只输出纯 Forma-Pipe 代码**：不要输出 markdown 代码块、不要写解释文字、不要写 `export(...)`。"""
+【严格禁止（违反会解析报错）】
+1. 严禁把 mat(...) 单独赋值给变量（❌ `m = mat(...)`）——mat 只能写在几何体 `|` 管道上！
+2. 严禁写 Python 控制流或比较符（❌ `if`/`for` 语句、`<`、`>`、`==`、`def` 多行块、`import`），循环批量坐标请用 `at=[(x,y,z), ...]` 或 `[... for i in range(n)]` 或 `array(n, step=(dx,dy,dz))`。
+3. 严禁写注释行或 markdown 代码块，只输出纯 Forma-Pipe 代码。
+4. 用 cut() 挖孔时切割体必须比实体更高；用 add() 拼接时重叠 0.02 避免共面；拆成 3~5 个不同命名与不同材质的独立部件，方便爆炸拆解。
+
+【正确示例】
+base = box(2.2, 2.2, 0.24, z0=0)
+  | bevel(vertical, 0.12, segs=3)
+  | cut(cyl(0.08, 0.8), at=[(-0.85,-0.85,0.12), (0.85,-0.85,0.12), (-0.85,0.85,0.12), (0.85,0.85,0.12)])
+  | mat("dark_steel", color=(0.16, 0.20, 0.28), metallic=0.88, roughness=0.25)
+
+fins = box(0.08, 1.65, 0.72, z0=0.22)
+  | array(7, step=(0.24, 0, 0))
+  | move(-0.72, 0, 0)
+  | mat("brushed_alu", color=(0.74, 0.78, 0.84), metallic=0.92, roughness=0.22)
+
+chip_core = box(0.75, 0.75, 0.18, z0=0.92)
+  | bevel(top_rim, 0.04, segs=2)
+  | mat("gold_core", color=(0.95, 0.76, 0.22), metallic=0.95, roughness=0.16)"""
 
 
 class FormaEvalError(RuntimeError):
@@ -95,12 +97,16 @@ async def check_forma_health(force: bool = False) -> dict[str, Any]:
 
 
 def clean_forma_code(raw: str) -> str:
-    """清理 LLM 输出中可能夹带的 markdown 围栏与多余空白。"""
-    text = (raw or "").strip()
+    """清理 LLM 输出中可能夹带的思考标签、markdown 围栏与注释行。"""
+    text = re.sub(r"<think>[\s\S]*?</think>", "", raw or "", flags=re.I).strip()
     m = re.search(r"```(?:forma|rust|python|pipe)?\s*\n([\s\S]*?)```", text, flags=re.I)
     if m:
         text = m.group(1).strip()
-    lines = [ln for ln in text.splitlines() if not ln.strip().startswith("```")]
+    lines = [
+        ln
+        for ln in text.splitlines()
+        if not ln.strip().startswith("```") and not ln.strip().startswith("#") and not ln.strip().startswith("//")
+    ]
     return "\n".join(lines).strip()
 
 
