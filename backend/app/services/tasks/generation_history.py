@@ -29,8 +29,9 @@ from app.services.tasks.generation_references import enrich_references, public_r
 from app.services.tasks.service import TaskAccessContext, _task_team_access
 
 _AUDIO_TYPES = ("voice_synthesis", "voice_preview", "tool_audio", "shot_regen_audio", "project_regen_audio")
+_VIDEO_TYPES = ("episode_compose", "project_compose_only", "threejs_render", "avatar_auto")
 _TEXT_TYPES = ("script_summary", "episode_script", "fragment_plan", "seed_assets", "agent_chat",
-               "skill_optimize", "voice_prompt", "content_expand", "creation_turn")
+               "skill_optimize", "voice_prompt", "content_expand", "creation_turn", "threejs_plan")
 _TEXT_FIELDS = ("text_content", "text", "content", "summary", "script", "body", "answer")
 _TEXT_OBJECT_FIELDS = frozenset({*_TEXT_FIELDS, "title", "name", "description", "prompt", "narration",
                                  "number", "episode_number", "sort_order", "duration_sec", "kind", "type"})
@@ -81,7 +82,7 @@ def _kind_expression(*, resolve_legacy: bool = True):
                                (used_audio, "audio"), (used_text, "text"),
                                (saved_kind.in_(("image", "video", "audio", "text")), saved_kind), else_="video")
                           if resolve_legacy else "video"),
-        (TaskRun.task_type.in_(("project_pipeline", "episode_compose", "project_compose_only")), "video"),
+        (TaskRun.task_type.in_(("project_pipeline", *_VIDEO_TYPES)), "video"),
         (TaskRun.task_type.contains("video"), "video"),
         (TaskRun.task_type.contains("image"), "image"),
         (TaskRun.queue_type.in_(("image", "video")), TaskRun.queue_type),
@@ -105,7 +106,7 @@ def _generation_kind(task) -> str:
         if phase in {None, "produce"} and result.get("kind") in ("image", "video", "audio", "text"):
             return result["kind"]
         return "text" if phase in {"script", "text", "plan", "storyboard"} else "video"
-    if name in {"episode_compose", "project_compose_only"} or "video" in name:
+    if name in _VIDEO_TYPES or "video" in name:
         return "video"
     if "image" in name:
         return "image"
@@ -189,7 +190,7 @@ def project_generation(task, *, viewer_id: int, owner_user_id: int | None = None
         urls = [url for value in (linked_tool.urls or []) if (url := _safe_url(value))]
     if not urls and fallback and (task.status == "succeeded" or fallback.get("delivered")):
         urls = _result_urls(fallback, kind)
-    preview = next((url for output in outputs if (url := _safe_url(output.get("preview_url")))), None)
+    preview = next((url for output in outputs if (url := _safe_url(output.get("preview_url") or output.get("cover_url")))), None)
     if linked_tool is not None and not preview:
         preview = _safe_url(linked_tool.preview_url)
     if not preview and kind == "image" and urls:
@@ -214,10 +215,27 @@ def project_generation(task, *, viewer_id: int, owner_user_id: int | None = None
             value = media.get(field)
             if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value < 1_000_000:
                 params[key] = value
+    # 3D 科普渲染结果使用 aspect / duration / render_engine 字段，统一映射到公开展示参数
+    if "aspect_ratio" not in params:
+        aspect = result.get("aspect") or payload.get("aspect")
+        if isinstance(aspect, str) and 0 < len(aspect) <= 32:
+            params["aspect_ratio"] = aspect
+    if "media_duration_sec" not in params:
+        duration_val = result.get("duration")
+        if isinstance(duration_val, (int, float)) and not isinstance(duration_val, bool) and 0 < duration_val < 1_000_000:
+            params["media_duration_sec"] = round(float(duration_val), 2)
+    if task.task_type == "threejs_render":
+        engine = result.get("render_engine") or payload.get("render_engine")
+        if engine in {"threejs", "blender"}:
+            params.setdefault("render_engine", engine)
     prompt = str(params.get("prompt") or (linked_tool.prompt if linked_tool is not None else "") or "")
     if not prompt:
-        prompt = next((str((task.payload or {}).get(key) or "") for key in ("text", "instruction", "draft", "name")
-                       if isinstance((task.payload or {}).get(key), str) and (task.payload or {}).get(key)), "")
+        spec = payload.get("spec") if isinstance(payload.get("spec"), dict) else {}
+        prompt = next((str(value) for value in (
+            result.get("title"),
+            *(payload.get(key) for key in ("text", "instruction", "draft", "name")),
+            spec.get("series"),
+        ) if isinstance(value, str) and value.strip()), "")
     can_view_money = task.team_id is None or viewer_id in {task.requested_by, owner_user_id}
     created_at = getattr(task, "created_at", None)
     return GenerationRecordOut(
@@ -337,7 +355,7 @@ async def _legacy_entity_outputs(db, tasks, kinds) -> dict[int, dict]:
             if shot is not None and task.id in latest and _entity_matches_task(task, project, drama=False):
                 outputs[task.id] = {"urls": [getattr(shot, f"{kind(task)}_url", None)]}
     project_tasks = [task for task in candidates if task.project_id and task.task_type in {
-        "project_pipeline", "project_compose_only", "project_regen_audio"}]
+        "project_pipeline", "project_compose_only", "project_regen_audio", "avatar_auto"}]
     if project_tasks:
         latest = await _latest_target_tasks(db, project_tasks, "project_id")
         ids = {task.project_id for task in project_tasks}
@@ -350,7 +368,7 @@ async def _legacy_entity_outputs(db, tasks, kinds) -> dict[int, dict]:
                 continue
             phase = (task.payload or {}).get("phase")
             media_kind = kind(task)
-            if media_kind == "video" and (task.task_type == "project_compose_only" or phase in {None, "compose", "produce"}):
+            if media_kind == "video" and (task.task_type in {"project_compose_only", "avatar_auto"} or phase in {None, "compose", "produce"}):
                 outputs[task.id] = {"urls": [project.final_video_url]}
             else:
                 outputs[task.id] = {"urls": [getattr(shot, f"{media_kind}_url", None) for shot in shots if shot.project_id == project.id]}

@@ -440,3 +440,48 @@ async def test_postgres_union_and_json_task_links(db_session):
     assert len([row for row in all_records.items if row.source == "tool"]) == 1
     assert (await list_generations(db_session, user, kind="audio")).items[0].platform_task_id == audio.id
     assert (await list_generations(db_session, user, status="processing")).total == 2
+
+
+@pytest.mark.asyncio
+async def test_threejs_render_and_avatar_auto_appear_as_videos_while_plan_is_hidden(history):
+    """3D 科普渲染与数字人全自动出片必须归类为视频任务，规划步骤保持隐藏。"""
+    sessions, (user, _, _), _team = history
+    async with sessions() as db:
+        rendered = TaskRun(
+            domain="kepu", task_type="threejs_render", queue_type="text", status="succeeded",
+            requested_by=user.id,
+            payload={"aspect": "9:16", "render_engine": "threejs", "spec": {"series": "3D 物理实验室"}},
+            result_payload={
+                "video_url": "/static/generated/threejs/t275/final.mp4",
+                "cover_url": "/static/generated/threejs/t275/cover.jpg",
+                "title": "3D 物理实验室", "aspect": "9:16", "duration": 28.444, "render_engine": "threejs",
+            },
+        )
+        running_3d = TaskRun(
+            domain="kepu", task_type="threejs_render", queue_type="text", status="running",
+            requested_by=user.id,
+            payload={"aspect": "16:9", "render_engine": "blender", "spec": {"series": "光学折射精渲"}},
+        )
+        plan = TaskRun(domain="kepu", task_type="threejs_plan", queue_type="text", status="succeeded",
+                       requested_by=user.id, payload={})
+        avatar = TaskRun(domain="kepu", task_type="avatar_auto", queue_type="gpu", status="succeeded",
+                         requested_by=user.id, payload={},
+                         result_payload={"urls": ["/static/generated/p7/final.mp4"]})
+        db.add_all([rendered, running_3d, plan, avatar])
+        await db.commit()
+    async with await client_for(sessions, user) as client:
+        listing = (await client.get("/api/tasks/generations?kind=video")).json()
+        assert listing["total"] == 3
+        by_id = {row["id"]: row for row in listing["items"]}
+        assert plan.id not in by_id
+        assert by_id[rendered.id]["kind"] == "video"
+        assert by_id[rendered.id]["urls"] == ["/static/generated/threejs/t275/final.mp4"]
+        assert by_id[rendered.id]["preview_url"] == "/static/generated/threejs/t275/cover.jpg"
+        assert by_id[rendered.id]["prompt"] == "3D 物理实验室"
+        assert by_id[rendered.id]["params"]["aspect_ratio"] == "9:16"
+        assert by_id[rendered.id]["params"]["media_duration_sec"] == 28.44
+        assert by_id[rendered.id]["params"]["render_engine"] == "threejs"
+        assert by_id[running_3d.id]["prompt"] == "光学折射精渲"
+        assert by_id[running_3d.id]["params"]["aspect_ratio"] == "16:9"
+        assert by_id[running_3d.id]["params"]["render_engine"] == "blender"
+        assert by_id[avatar.id]["urls"] == ["/static/generated/p7/final.mp4"]
