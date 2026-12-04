@@ -35,20 +35,29 @@ export const MATH_PRESET_CONFIG: MathPresetConfig = {
 /** 工作台 URL 入口参数 */
 export interface StudioEntryParams {
   mathCourseId: string
+  /** 多底座成片预设 ID（?preset=） */
+  presetId: string
+  /** 单底座精讲样片 ID（?base=） */
+  baseId: string
+  /** 官方 Blender 精模 .glb ID（?glb_model=） */
+  glbModelId: string
   /** URL 指定的画幅；未指定时沿用剧本自带画幅 */
   aspect: StudioAspect | null
   /** 是否要求套用数学课全套参数 */
   mathPreset: boolean
-  /** 直达步骤；未指定时数学课默认进第 2 步 */
+  /** 直达步骤；未指定时默认进第 2 步 */
   step: StudioStep | null
 }
 
-/** 解析 ?math_course=&aspect=&preset_cfg=math&step= 入口参数，非法值一律忽略。 */
+/** 解析 ?math_course=&preset=&base=&glb_model=&aspect=&preset_cfg=math&step= 入口参数，非法值一律忽略。 */
 export function parseStudioEntryParams(params: URLSearchParams): StudioEntryParams {
   const rawAspect = params.get('aspect')
   const rawStep = params.get('step')
   return {
     mathCourseId: (params.get('math_course') || '').trim(),
+    presetId: (params.get('preset') || '').trim(),
+    baseId: (params.get('base') || '').trim(),
+    glbModelId: (params.get('glb_model') || '').trim(),
     aspect: rawAspect === '16:9' || rawAspect === '9:16' ? rawAspect : null,
     mathPreset: params.get('preset_cfg') === 'math',
     step: rawStep === '2' ? 2 : rawStep === '3' ? 3 : null,

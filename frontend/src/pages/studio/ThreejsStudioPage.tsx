@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type VoicePreset } from '../../api'
 import {
-  getMathCourse,
   getThreejsCatalog,
   getThreejsTask,
   listThreejsHistory,
@@ -30,9 +28,9 @@ import {
   MATH_PRESET_CONFIG,
   formatYuan,
   loginHref,
-  parseStudioEntryParams,
   ttsProviderForVoice,
 } from './threejs/threejsMathPreset'
+import { useStudioEntryLoader, type OneClickInfo } from './threejs/useStudioEntryLoader'
 import {
   MATH_PRESET_GROUP,
   THEME_AUTO,
@@ -98,8 +96,8 @@ export default function ThreejsStudioPage() {
   const [bgmMode, setBgmMode] = useState<BgmMode>('auto')
   const [rendering, setRendering] = useState(false)
   const [activeTask, setActiveTask] = useState<ThreejsRenderTask | null>(null)
-  /* 一键同款直达第 3 步时的提示条（课程名 + 幕数），为空不展示 */
-  const [oneClick, setOneClick] = useState<{ title: string; scenes: number } | null>(null)
+  /* 一键同款直达第 3 步时的提示条（案例名 + 幕数），为空不展示 */
+  const [oneClick, setOneClick] = useState<OneClickInfo | null>(null)
 
   const baseMap = useMemo(() => {
     const map: Record<string, ThreejsBaseMeta> = {}
@@ -168,36 +166,22 @@ export default function ThreejsStudioPage() {
     return () => { alive = false }
   }, [])
 
-  /*
-   * 从数学案例馆跳转（?math_course=<id>&aspect=&preset_cfg=math&step=）：目录就绪后载入整集剧本，
-   * 一键带入全套数学课参数（URL 画幅优先），step=3 直达确认点数生成，否则进第 2 步微调
-   */
-  const [searchParams] = useSearchParams()
-  const entry = useMemo(() => parseStudioEntryParams(searchParams), [searchParams])
-  const loadedCourseRef = useRef('')
-  useEffect(() => {
-    const { mathCourseId } = entry
-    if (!mathCourseId || !catalog || loadedCourseRef.current === mathCourseId) return
-    loadedCourseRef.current = mathCourseId
-    let alive = true
-    getMathCourse(mathCourseId)
-      .then((course) => {
-        if (!alive) return
-        loadSpec(course.spec)
-        if (entry.aspect) setAspect(entry.aspect)
-        applyMathPreset()
-        setActivePresetId('')
-        setNotice(`已载入数学课「${course.grade_label} · ${course.title}」（${course.scene_count} 幕 · ${course.duration_label}），已带入老师配音与课堂 BGM，可逐幕改文案或更换底座后导出 MP4。`)
-        setError('')
-        const target = entry.step ?? 2
-        setOneClick(target === 3 ? { title: course.title, scenes: course.scene_count } : null)
-        setStep(target)
-      })
-      .catch((cause) => {
-        if (alive) setError(cause instanceof Error ? cause.message : '数学课程载入失败')
-      })
-    return () => { alive = false }
-  }, [entry, catalog, loadSpec, applyMathPreset])
+  /* 从 3D 案例馆一键跳转（支持 ?math_course / ?preset / ?glb_model / ?base） */
+  useStudioEntryLoader({
+    catalog,
+    loadSpec,
+    applyMathPreset,
+    setAspect,
+    setTheme,
+    setFps,
+    setVoiceId,
+    setBgmMode,
+    setActivePresetId,
+    setNotice,
+    setError,
+    setOneClick,
+    setStep,
+  })
 
   /* 轮询进行中的渲染任务，结束后刷新历史 */
   useEffect(() => {

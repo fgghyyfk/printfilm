@@ -114,6 +114,7 @@ function AppRoutes() {
         <Route path="/teams/:teamId" element={<RequireAuth><TeamPage /></RequireAuth>} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/math-showcase" element={<MathShowcasePage />} />
+        <Route path="/showcase" element={<MathShowcasePage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/studio/new" element={<CreateProjectPage />} />
         <Route path="/studio/threejs" element={<ThreejsStudioPage />} />

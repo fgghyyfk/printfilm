@@ -129,7 +129,7 @@ export default function ThreejsTopicStep({
             <h2><GraduationCap size={17} /> 小学数学 1～6 年级动画课程（同分类多底座）</h2>
             <span className="t3-course-head-side">
               <span className="t3-muted-line">点击载入整课，直达第 2 步实时播放 3D 解法动画</span>
-              <Link className="t3-course-more" to="/math-showcase">查看 36 集全知识点案例馆 →</Link>
+              <Link className="t3-course-more" to="/math-showcase">查看全品类 3D 案例馆 →</Link>
             </span>
           </div>
           <div className="t3-course-grid">
