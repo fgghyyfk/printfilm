@@ -102,7 +102,7 @@ async def create_mock_delay_task(
     user: User = Depends(get_current_user),
 ) -> TaskRunOut:
     settings = get_settings()
-    if not settings.ark_mock and str(user.role or "") != "admin":
+    if settings.is_production() or (not settings.ark_mock and str(user.role or "") != "admin"):
         raise HTTPException(status_code=404, detail="任务不存在")
     try:
         async with _mock_delay_create_lock:

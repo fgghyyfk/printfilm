@@ -81,11 +81,11 @@ function startServer(studioRoot, workRoot) {
       let filePath = '';
       if (urlPath.startsWith('/work/')) {
         filePath = path.resolve(workRoot, urlPath.slice('/work/'.length));
-        if (!filePath.startsWith(workRoot)) { res.writeHead(403); res.end(); return; }
+        if (filePath !== workRoot && !filePath.startsWith(workRoot + path.sep)) { res.writeHead(403); res.end(); return; }
       } else {
         const rel = urlPath === '/' ? 'studio.html' : urlPath.replace(/^\/+/, '');
         filePath = path.resolve(studioRoot, rel);
-        if (!filePath.startsWith(studioRoot)) { res.writeHead(403); res.end(); return; }
+        if (filePath !== studioRoot && !filePath.startsWith(studioRoot + path.sep)) { res.writeHead(403); res.end(); return; }
       }
       if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
         res.writeHead(404);
@@ -148,6 +148,17 @@ async function main() {
   try {
     const page = await browser.newPage();
     await page.setViewport({ width, height, deviceScaleFactor: 1 });
+    // 严格拦截无头浏览器网络出站请求：仅放行当前本地临时端口资源，彻底阻断 SSRF / 云元数据访问
+    const allowedPrefix = `http://127.0.0.1:${port}/`;
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+      const reqUrl = req.url();
+      if (reqUrl.startsWith(allowedPrefix) || reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) {
+        req.continue();
+      } else {
+        req.abort('blockedbyclient');
+      }
+    });
     const specRel = path.relative(workRoot, specPath).split(path.sep).join('/');
     const featRel = featuresPath ? path.relative(workRoot, featuresPath).split(path.sep).join('/') : '';
     const url = `http://127.0.0.1:${port}/studio.html?spec=${encodeURIComponent('/work/' + specRel)}${featRel ? `&features=${encodeURIComponent('/work/' + featRel)}` : ''}`;

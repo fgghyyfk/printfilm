@@ -98,8 +98,10 @@ async def usage_records(team_id: int, page: int = Query(1, ge=1, description="é¡
     if period:
         filters.append(TaskRun.billing_period == period)
     if q:
-        text = f"%{q}%"
-        filters.append(or_(UsageEvent.model.ilike(text), UsageEvent.billing_key.ilike(text), DramaProject.title.ilike(text)))
+        from app.services.sql_safe import escape_like
+
+        text = f"%{escape_like(q)}%"
+        filters.append(or_(UsageEvent.model.ilike(text, escape="\\"), UsageEvent.billing_key.ilike(text, escape="\\"), DramaProject.title.ilike(text, escape="\\")))
     base = select(UsageEvent, DramaProject.title).outerjoin(TaskRun, UsageEvent.task_run_id == TaskRun.id).outerjoin(DramaProject, UsageEvent.drama_project_id == DramaProject.id).where(*filters)
     total = int((await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one() or 0)
     rows = (await db.execute(base.order_by(UsageEvent.id.desc()).offset((page - 1) * page_size).limit(page_size))).all()

@@ -71,7 +71,10 @@ async def list_members(db: AsyncSession, team_id: int, user_id: int, page: int, 
     team, viewer = await get_team(db, team_id, user_id)
     filters = [TeamMember.team_id == team_id, TeamMember.active.is_(True)]
     if q.strip():
-        filters.append(or_(User.nickname.ilike(f"%{q.strip()}%"), User.email.ilike(f"%{q.strip()}%")))
+        from app.services.sql_safe import escape_like
+
+        esc = f"%{escape_like(q.strip())}%"
+        filters.append(or_(User.nickname.ilike(esc, escape="\\"), User.email.ilike(esc, escape="\\")))
     if role:
         filters.append(TeamMember.role == role)
     stmt = select(TeamMember, User).join(User, User.id == TeamMember.user_id).where(*filters)

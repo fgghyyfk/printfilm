@@ -3,7 +3,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models import Template
+from app.deps import get_current_user
+from app.models import Template, User
 from app.schemas import TemplateDetailOut
 from app.services.creation_templates import (
     ALLOWED_CREATION_TEMPLATE_IDS,
@@ -25,6 +26,7 @@ router = APIRouter(prefix="/templates", tags=["templates"])
 async def list_templates(
     db: AsyncSession = Depends(get_db),
     engine: str | None = Query(default=None, pattern="^(media|threejs_base|all)$"),
+    _user: User = Depends(get_current_user),
 ) -> list[dict]:
     engine_val = engine if isinstance(engine, str) else None
     if engine_val == "threejs_base":
@@ -51,7 +53,11 @@ async def list_templates(
     description="无需登录，按模板标识读取已启用模板并返回规范化详情；不存在或已停用时返回 404。",
     response_description="模板详情",
 )
-async def get_template(template_id: str, db: AsyncSession = Depends(get_db)) -> dict:
+async def get_template(
+    template_id: str,
+    db: AsyncSession = Depends(get_db),
+    _user: User = Depends(get_current_user),
+) -> dict:
     tpl = await db.get(Template, template_id)
     if not tpl or not tpl.is_active:
         raise HTTPException(status_code=404, detail="模板不存在")

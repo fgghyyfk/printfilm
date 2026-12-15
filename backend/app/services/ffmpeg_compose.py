@@ -418,11 +418,11 @@ def _find_cjk_font() -> str | None:
 
 
 def _escape_drawtext(text: str) -> str:
-    """Escape text for ffmpeg drawtext filter."""
+    """Escape text for ffmpeg drawtext filter（将单引号替换为全角/弯引号，避免突破单引号滤镜字面量）。"""
     t = (text or "").replace("\n", " ").replace("\r", " ").strip()
+    t = t.replace("'", "\u2019")
     t = t.replace("\\", "\\\\")
     t = t.replace(":", "\\:")
-    t = t.replace("'", "\\'")
     t = t.replace("%", "\\%")
     return t
 
@@ -802,8 +802,9 @@ def _highlight_drawtext(
     y = int(h * 0.075)
     parts: list[str] = []
     for word, a, b in highlight_windows(highlights, narration, duration):
+        clean_word = _strip_caption_punct(word) or word
         parts.append(
-            f"drawtext=text='{_escape_drawtext(word)}'{font_opt}:fontsize={size}:fontcolor=black:"
+            f"drawtext=text='{_escape_drawtext(clean_word)}'{font_opt}:fontsize={size}:fontcolor=black:"
             f"box=1:boxcolor=0xFFD400@0.95:boxborderw={int(size * 0.35)}:"
             f"x=(w-text_w)/2:y={y}:"
             f"alpha='if(lt(t\\,{a + 0.25:.2f})\\,max(0\\,(t-{a:.2f})/0.25)\\,1)':"

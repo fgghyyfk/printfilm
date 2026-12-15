@@ -15,10 +15,16 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "映创 YingChuang"
+    # 运行环境：development | production（生产建议同时设置 APP_ENV=production 与 DEBUG=false）
+    app_env: str = "development"
     debug: bool = True
     # 是否打印 SQLAlchemy 原始 SQL（默认关，避免刷屏；需要排查 SQL 时设 SQL_ECHO=true）
     sql_echo: bool = False
     secret_key: str = "dev-secret-change-me"
+    # 可选独立数据库敏感配置加密密钥（逗号分隔，首把用于加密，其余用于轮换解密；为空则兼容回退 secret_key）
+    settings_encryption_keys: str = ""
+    # 可信反向代理 CIDR/IP（逗号分隔；空则默认仅信任内网/回环代理，拒绝直连公网伪造 X-Forwarded-For）
+    trusted_proxy_ips: str = ""
     access_token_expire_minutes: int = 60 * 24 * 7
 
     database_url: str = "postgresql+asyncpg://printfilm:change-me-strong-db-password@127.0.0.1:15432/printfilm"
@@ -170,16 +176,20 @@ class Settings(BaseSettings):
     threejs_renderer_api_key: str = ""
     threejs_render_timeout: float = 900.0
     threejs_render_poll_interval: float = 3.0
-    # 可选 10.10.1.84 GPU 音频服务地址（空则回退平台 TTS 与本地曲库）
+    # 可选 GPU 音频服务地址（空则回退平台 TTS 与本地曲库）
     threejs_voxcpm_url: str = ""
     threejs_indextts_url: str = ""
     threejs_acestep_url: str = ""
     threejs_audio2face_url: str = ""
     # Three.js 渲染计费（分/秒，自建算力默认 0，回退 1 分/秒）
     threejs_render_fen_per_sec: int = 0
-    # Blender 4.5 GPU 电影级精渲服务地址与计费单价（分/秒，默认 0 时回退 3 分/秒）
+    # Blender 4.5 GPU 电影级精渲服务地址、共享鉴权密钥与计费单价（分/秒，默认 0 时分别回退 3 / 6 分/秒）
     blender_renderer_url: str = ""
+    blender_renderer_api_key: str = ""
     blender_render_fen_per_sec: int = 0
+    blender_cycles_render_fen_per_sec: int = 0
+    # 图生 3D 服务共享鉴权密钥（可选，配合 services/image3d_gpu）
+    image3d_server_api_key: str = ""
     # 团队共用生成槽位，不取代单用户与全站上限。
     task_team_max_concurrency: int = 4
     # Selector 每轮并发非阻塞查询上游的上限（类似 NIO select 就绪 channel 批处理）。
@@ -296,6 +306,27 @@ class Settings(BaseSettings):
     def admin_bootstrap_email_set(self) -> set[str]:
         """启动提权名单（小写）。"""
         return {item.strip().lower() for item in (self.admin_bootstrap_emails or "").split(",") if item.strip()}
+
+    def is_production(self) -> bool:
+        """是否处于生产模式（APP_ENV=production/prod 或 DEBUG=false）。"""
+        return (self.app_env or "").strip().lower() in {"prod", "production"} or not self.debug
+
+    def validate_production_security(self) -> None:
+        """生产启动安全硬校验：拒绝默认/过短 SECRET_KEY 及危险通配 CORS。"""
+        if not self.is_production():
+            return
+        weak_secrets = {
+            "",
+            "dev-secret-change-me",
+            "change-me-to-a-long-random-string",
+            "replace-me",
+        }
+        key = (self.secret_key or "").strip()
+        if key in weak_secrets or len(key) < 32:
+            raise RuntimeError("生产环境必须配置长度不少于 32 字符的高熵随机 SECRET_KEY，拒绝使用默认口令启动")
+        origins = [o.strip() for o in (self.cors_origins or "").split(",") if o.strip()]
+        if not origins or any(o == "*" for o in origins):
+            raise RuntimeError("生产环境 CORS_ORIGINS 必须明确列出允许的来源域名，禁止为空或使用 '*'")
 
 
 @lru_cache

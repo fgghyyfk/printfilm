@@ -44,7 +44,7 @@ import {
 
 } from "lucide-react";
 
-import { clearAuth, getCachedUser } from "@/lib/auth";
+import { getCachedUser } from "@/lib/auth";
 
 import { cn } from "@/lib/utils";
 import { AdminNavigationSearch } from "./AdminNavigationSearch";
@@ -289,7 +289,11 @@ export function AdminLayout() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  function handleLogout() { clearAuth(); navigate("/login"); }
+  async function handleLogout() {
+    const { logoutAsAdmin } = await import("@/api/client");
+    await logoutAsAdmin();
+    navigate("/login");
+  }
   function toggleNavigation() {
     if (isMobile) setMobileOpen((value) => !value);
     else setCollapsed((value) => !value);

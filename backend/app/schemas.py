@@ -25,15 +25,37 @@ JsonDictOut = Annotated[dict, BeforeValidator(_normalize_json_dict)]
 
 
 # ---- Auth ----
+_COMMON_WEAK_PASSWORDS = frozenset({
+    "123456", "12345678", "123456789", "1234567890", "password", "qwerty",
+    "abc123", "111111", "000000", "admin123", "654321", "888888", "666666",
+})
+
+
+def _validate_new_password(value: str) -> str:
+    """校验新密码安全性：禁止纯空白、常见弱口令及超 bcrypt 72 字节上限。"""
+    if not value or not value.strip():
+        raise ValueError("密码不能为空白字符")
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("密码长度不能超过 72 字节")
+    if value.lower() in _COMMON_WEAK_PASSWORDS:
+        raise ValueError("密码过于简单，请更换更复杂的密码")
+    return value
+
+
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6, max_length=64)
     nickname: str = Field(default="创作者", max_length=64)
 
+    @field_validator("password")
+    @classmethod
+    def check_password(cls, value: str) -> str:
+        return _validate_new_password(value)
+
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=128)
 
 
 class TokenResponse(BaseModel):
@@ -68,8 +90,13 @@ class ProfileUpdateRequest(BaseModel):
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str = Field(min_length=1, max_length=64)
+    current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=6, max_length=64)
+
+    @field_validator("new_password")
+    @classmethod
+    def check_new_password(cls, value: str) -> str:
+        return _validate_new_password(value)
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -79,6 +106,11 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=6, max_length=64)
+
+    @field_validator("new_password")
+    @classmethod
+    def check_new_password(cls, value: str) -> str:
+        return _validate_new_password(value)
 
 
 # ---- Templates ----
@@ -525,13 +557,14 @@ class AdminQueuesOut(BaseModel):
 
 class AdminUserOut(BaseModel):
     id: int
-    email: EmailStr
+    email: str
     nickname: str
     quota_left: int
     balance_fen: int
     frozen_fen: int
     plan: str
     role: str
+    is_active: bool = True
     phone: str = ""
     created_at: datetime | None = None
 
@@ -551,6 +584,7 @@ class AdminUserListOut(BaseModel):
 class AdminUserPatch(BaseModel):
     plan: str | None = None
     role: str | None = None
+    is_active: bool | None = None
     # 相对调账（分）：正数增加、负数减少；与 balance_fen 互斥，优先本字段
     balance_delta_fen: int | None = None
     # 兼容旧客户端：绝对目标余额（分）

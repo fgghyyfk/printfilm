@@ -123,8 +123,7 @@ async def compose_episode_video(
 ) -> str:
     clips = snapshot["clips"]
     width, height = target_pixel_size(snapshot["aspect_ratio"], snapshot["resolution"])
-    out_dir = storage_svc.GENERATED_ROOT / "drama" / f"p{project_id}"
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = storage_svc.drama_project_dir(project_id)
     out_path = out_dir / f"episode_{episode_id}_task_{task_id}_{uuid4().hex}.mp4"
 
     with tempfile.TemporaryDirectory(prefix=".compose_", dir=out_dir) as tmp:

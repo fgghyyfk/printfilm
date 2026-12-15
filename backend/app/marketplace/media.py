@@ -1,13 +1,13 @@
 """按业务上下文签名；不根据调用者提供的 OSS key 发放链接。"""
 import asyncio
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from sqlalchemy import select
 
 from . import storage
 from .config import get_marketplace_settings
-from .dependencies import DB, Visitor, storage_ready
+from .dependencies import Actor, DB, storage_ready
 from .models import Asset, Recruit, Series, SeriesEpisode, Submission, Support, Work
 from .service import event, fail, is_public_work, recruit_open, rights_for, rights_valid, submission_rights_match
 
@@ -32,10 +32,11 @@ def _inline_type(payload: bytes, declared: str) -> str:
 
 
 @router.get("/media/asset/{record_id}/inline", dependencies=[Depends(storage_ready)])
-async def asset_inline(record_id: int, db: DB, user: Visitor, purpose: str = "original"):
+async def asset_inline(record_id: int, request: Request, db: DB, user: Actor, purpose: str = "original"):
     """把已审核通过的文件以 inline 流返回，避免浏览器把预览当成下载。"""
     asset = await db.get(Asset, record_id)
-    admin = bool(user and user.role == "admin")
+    is_api_key = getattr(request.state, "auth_method", "jwt") == "api_key"
+    admin = bool(user and user.role == "admin" and not is_api_key)
     if not asset or not user or (not admin and asset.owner_id != user.id):
         fail("文件不存在或无权访问", 404)
     if asset.status != "ready":
@@ -58,7 +59,9 @@ async def asset_inline(record_id: int, db: DB, user: Visitor, purpose: str = "or
     event(db, user.id, "asset", asset.id, "preview_" + purpose)
     await db.commit()
     return Response(content=payload, media_type=_inline_type(payload, content_type), headers={
-        "Content-Disposition": "inline", "Cache-Control": "private, no-store",
+        "Content-Disposition": "inline",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
     })
 
 
@@ -67,13 +70,14 @@ async def asset_inline(record_id: int, db: DB, user: Visitor, purpose: str = "or
     response_model=dict,
     dependencies=[Depends(storage_ready)],
     summary="获取市场媒体临时访问链接",
-    description="按业务上下文校验访问权限后签发短期链接。kind 支持 work、series、series_episode、submission、asset、recruit、support；purpose 须匹配对应业务，例如 preview、cover、original、review、image-0 或 qr。公开内容可按权限供访客访问，私有资产与客服二维码须登录；收费内容的 preview 返回短试看，完整播放使用购买权益接口。媒体未就绪返回 409。",
+    description="需要登录，按业务上下文校验访问权限后签发短期链接。",
     response_description="临时访问链接 url 与有效秒数 expires_in；每次新签名均重新检查权限。",
 )
-async def media_url(kind: str, record_id: int, purpose: str, db: DB, user: Visitor):
+async def media_url(kind: str, record_id: int, purpose: str, request: Request, db: DB, user: Actor):
     """每次签名前鉴权；签名最长5分钟，既有链接不能即时撤回。"""
     asset, key, content_type = None, None, "video/mp4"
-    admin = bool(user and user.role == "admin")
+    is_api_key = getattr(request.state, "auth_method", "jwt") == "api_key"
+    admin = bool(user and user.role == "admin" and not is_api_key)
     if kind == "work":
         work = await db.get(Work, record_id)
         if not work or work.deleted_at or purpose not in ("preview", "cover"):

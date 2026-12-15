@@ -45,6 +45,11 @@ async def owned_project(db, owner_id: int, project_id: int):
     if not project or project.user_id != owner_id:
         fail("漫剧项目不存在或无权访问", 404)
     await require_drama_project_access(db, project, owner_id)
+    # 团队出资项目禁止普通成员私自发布到个人市集账号收款，仅允许团队所有者操作
+    if project.team_id is not None:
+        from app.services.teams.access import get_team
+
+        await get_team(db, project.team_id, owner_id, roles=("owner",))
     return project
 
 

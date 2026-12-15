@@ -18,7 +18,7 @@ def configure_logging(*, level: str = "INFO", sql_echo: bool = False) -> None:
         handler.setFormatter(
             logging.Formatter(
                 "%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-                datefmt="%H:%M:%S",
+                datefmt="%Y-%m-%d %H:%M:%S",
             )
         )
         root.addHandler(handler)

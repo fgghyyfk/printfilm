@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
 import os
 import re
@@ -14,8 +15,17 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
+from app.services import storage
 
 logger = logging.getLogger(__name__)
+
+# 已常驻 10.10.1.84 official_glbs 目录的官方全彩高模，无需随 HTTP 重复上传
+_PRELOADED_OFFICIAL_GLBS = {
+    "tangerine_hippo_hi.glb",
+    "boss_bear_hi.glb",
+    "colleague_cat_hi.glb",
+    "intern_bunny_hi.glb",
+}
 
 # 健康检查短期缓存（避免目录接口每次阻塞探活）
 _HEALTH_CACHE: tuple[float, dict[str, Any]] = (0.0, {"available": False})
@@ -60,16 +70,22 @@ async def check_blender_health(*, force: bool = False) -> dict[str, Any]:
     return dict(info)
 
 
+def _blender_auth_headers() -> dict[str, str]:
+    key = (get_settings().blender_renderer_api_key or "").strip()
+    return {"Authorization": f"Bearer {key}"} if key else {}
+
+
 async def convert_blend_to_glb(blend_bytes: bytes) -> bytes:
-    """将用户上传的 .blend 工程发往 10.10.1.84 Blender 4.5 节点，在线转换为 Three.js 可用的 .glb。"""
+    """将用户上传的 .blend 工程发往 Blender GPU 节点，在线转换为 Three.js 可用的 .glb。"""
     base_url = get_blender_renderer_url()
     if not base_url:
         raise RuntimeError("未配置 Blender GPU 节点，暂无法在线转换 .blend 文件，请直接上传 .glb")
+    headers = {"Content-Type": "application/octet-stream", **_blender_auth_headers()}
     async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=100.0, write=60.0, pool=10.0)) as client:
         resp = await client.post(
             f"{base_url}/convert-blend",
             content=blend_bytes,
-            headers={"Content-Type": "application/octet-stream"},
+            headers=headers,
         )
         if resp.status_code != 200:
             try:
@@ -184,6 +200,35 @@ async def _run_ffmpeg(cmd: list[str], cwd: Path) -> None:
         raise RuntimeError(f"FFmpeg 合成 Blender 成片失败：{tail}")
 
 
+def _collect_custom_glb_assets(synced_spec: dict[str, Any]) -> dict[str, str]:
+    """收集剧本中用户自定义上传或图生 3D 新生成的本地 .glb（去重 base64 编码），透传给 RTX 3090 Blender 节点。"""
+    assets: dict[str, str] = {}
+    static_root = storage.STATIC_ROOT.resolve()
+    total_bytes = 0
+    for sc in synced_spec.get("scenes") or []:
+        actors = (sc.get("config") or {}).get("actors")
+        if not isinstance(actors, list):
+            continue
+        for actor in actors:
+            if not isinstance(actor, dict):
+                continue
+            url = str(actor.get("glbUrl") or "").strip()
+            if not url or url in assets or not url.startswith("/static/"):
+                continue
+            if Path(url).name in _PRELOADED_OFFICIAL_GLBS:
+                continue
+            rel = url[len("/static/"):].lstrip("/")
+            cand = (static_root / rel).resolve()
+            if not cand.is_relative_to(static_root) or not cand.is_file() or cand.suffix.lower() != ".glb":
+                continue
+            raw = cand.read_bytes()
+            if len(raw) > 15 * 1024 * 1024 or (total_bytes + len(raw)) > 40 * 1024 * 1024:
+                continue
+            total_bytes += len(raw)
+            assets[url] = base64.b64encode(raw).decode("ascii")
+    return assets
+
+
 async def render_with_blender_gpu(
     synced_spec: dict[str, Any],
     work_dir: Path,
@@ -192,25 +237,46 @@ async def render_with_blender_gpu(
     out_mp4: Path,
     cover_jpg: Path,
     progress_cb: Callable[[int, str], Awaitable[None]],
+    quality: str = "eevee",
 ) -> None:
-    """调用 10.10.1.84 Blender GPU 服务并行渲染各幕，再用本地 FFmpeg 合成字幕与音轨。"""
+    """调用 10.10.1.84 Blender GPU 服务渲染各幕（支持 EEVEE Next 与 Cycles 光追），再用本地 FFmpeg 合成字幕与音轨。"""
     base_url = get_blender_renderer_url()
     if not base_url:
         raise RuntimeError("未配置 Blender GPU 渲染节点（BLENDER_RENDERER_URL）")
 
     settings = get_settings()
-    timeout_sec = max(180.0, float(getattr(settings, "threejs_render_timeout", 900.0) or 900.0))
+    is_cycles = str(quality or "").strip().lower() == "cycles"
+    timeout_sec = max(
+        600.0 if is_cycles else 180.0,
+        float(getattr(settings, "threejs_render_timeout", 900.0) or 900.0),
+    )
     poll_interval = max(1.5, float(getattr(settings, "threejs_render_poll_interval", 3.0) or 3.0))
     scenes = synced_spec.get("scenes") or []
     aspect = str(synced_spec.get("aspect") or "9:16")
     fps = int(synced_spec.get("fps") or 30)
+    samples = 32 if is_cycles else 24
+    mode_label = "Cycles GPU 光追" if is_cycles else "EEVEE Next 精渲"
+    glb_assets = _collect_custom_glb_assets(synced_spec)
 
-    await progress_cb(30, "正在向 RTX 3090 Blender GPU 节点提交精渲任务…")
-    async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=60.0, write=30.0, pool=10.0)) as client:
+    await progress_cb(30, f"正在向 Blender 节点提交 {mode_label} 任务…")
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(connect=10.0, read=60.0, write=90.0, pool=10.0),
+        headers=_blender_auth_headers(),
+    ) as client:
         try:
+            job_body: dict[str, Any] = {
+                "spec": synced_spec,
+                "aspect": aspect,
+                "fps": fps,
+                "samples": samples,
+                "quality": "cycles" if is_cycles else "eevee",
+                "resolution": str(synced_spec.get("resolution") or ("1080p" if is_cycles else "720p")),
+            }
+            if glb_assets:
+                job_body["glb_assets"] = glb_assets
             submit_resp = await client.post(
                 f"{base_url}/jobs",
-                json={"spec": synced_spec, "aspect": aspect, "fps": fps, "samples": 24},
+                json=job_body,
             )
             submit_resp.raise_for_status()
             job_id = str(submit_resp.json()["job_id"])
@@ -269,38 +335,26 @@ async def render_with_blender_gpu(
     )
     ass_path = build_ass_subtitles(synced_spec, aspect, work_dir / "overlay.ass")
 
-    # FFmpeg concat + 烧录 ASS 字幕 + 混入真实配音/BGM
-    ff_cmd = [
-        "ffmpeg",
-        "-y",
-        "-f",
-        "concat",
-        "-safe",
-        "0",
-        "-i",
-        str(concat_file),
-    ]
-    if master_wav and master_wav.exists():
-        ff_cmd.extend(["-i", str(master_wav)])
-    ff_cmd.extend(
-        [
-            "-vf",
-            f"ass={ass_path.name}",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "19",
-            "-pix_fmt",
-            "yuv420p",
-            "-r",
-            str(fps),
-        ]
-    )
-    if master_wav and master_wav.exists():
-        ff_cmd.extend(["-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"])
-    ff_cmd.extend(["-movflags", "+faststart", str(out_mp4)])
-    await _run_ffmpeg(ff_cmd, cwd=work_dir)
+    # FFmpeg concat + 烧录 ASS 字幕（若宿主 FFmpeg 未编译 libass 则自动降级为无字幕纯音画合成，不中断出片）
+    def _build_mux_cmd(with_ass: bool) -> list[str]:
+        cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file)]
+        if master_wav and master_wav.exists():
+            cmd.extend(["-i", str(master_wav)])
+        if with_ass:
+            cmd.extend(["-vf", f"ass={ass_path.name}"])
+        cmd.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-r", str(fps)])
+        if master_wav and master_wav.exists():
+            cmd.extend(["-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"])
+        cmd.extend(["-movflags", "+faststart", str(out_mp4)])
+        return cmd
+
+    try:
+        await _run_ffmpeg(_build_mux_cmd(with_ass=True), cwd=work_dir)
+    except RuntimeError as exc:
+        if "No such filter" in str(exc) or "Error parsing filterchain" in str(exc):
+            logger.warning("FFmpeg libass filter unavailable, retrying clean audio/video mux without ASS: %s", exc)
+            await _run_ffmpeg(_build_mux_cmd(with_ass=False), cwd=work_dir)
+        else:
+            raise
     if not out_mp4.exists():
         raise RuntimeError("Blender 电影级成片合成后未生成 MP4 文件")

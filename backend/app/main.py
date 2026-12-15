@@ -2,7 +2,7 @@ from pathlib import Path
 import logging
 import time
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
@@ -16,6 +16,7 @@ from app.api.admin import router as admin_router
 from app.api.drama import router as drama_router
 from app.config import get_settings
 from app.database import AsyncSessionLocal, engine, init_db
+from app.deps import get_current_admin
 from app.logging_setup import configure_logging
 from app.models import Template, User
 from app.openapi_docs import API_DESCRIPTION, OPENAPI_TAGS, build_openapi
@@ -28,12 +29,16 @@ settings = get_settings()
 configure_logging(level="INFO", sql_echo=settings.sql_echo)
 logger = logging.getLogger("app.http")
 
+_is_prod = settings.is_production()
 app = FastAPI(
     title=settings.app_name,
     version="0.2.0",
     summary="AI 视频创作平台接口",
     description=API_DESCRIPTION,
     openapi_tags=OPENAPI_TAGS,
+    docs_url=None if _is_prod else "/docs",
+    redoc_url=None if _is_prod else "/redoc",
+    openapi_url=None if _is_prod else "/openapi.json",
     swagger_ui_parameters={"docExpansion": "none", "filter": True, "displayRequestDuration": True},
 )
 
@@ -68,8 +73,8 @@ async def media_validation_error(_request, exc):
     from fastapi.responses import JSONResponse
     return JSONResponse(status_code=422, content={"detail": [{"loc": ["body", exc.field], "msg": str(exc), "type": "media_parameter"}]})
 
-origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
-# Allow LAN devices (phone/tablet) hitting Vite on private IPs
+origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip() and o.strip() != "*"]
+# 仅在非生产模式下放行局域网调试来源，生产环境严格按 CORS_ORIGINS 白名单
 _LAN_ORIGIN_RE = (
     r"https?://("
     r"localhost|127\.0\.0\.1|"
@@ -80,23 +85,51 @@ _LAN_ORIGIN_RE = (
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins or ["*"],
-    allow_origin_regex=_LAN_ORIGIN_RE,
+    allow_origins=origins,
+    allow_origin_regex=None if _is_prod else _LAN_ORIGIN_RE,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "Origin",
+        "X-API-Key",
+        "X-Edit-Session",
+        "X-Edit-Token",
+        "X-Edit-Version",
+        "X-Media-Price-Version",
+        "X-Request-ID",
+    ],
     # 跨域下载（如套图 zip）时前端需要读文件名
-    expose_headers=["Content-Disposition", "X-Error-Code"],
+    expose_headers=["Content-Disposition", "X-Error-Code", "X-Request-ID"],
 )
 
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
-    # 业务可读请求日志（跳过静态资源；高频轮询默认不打）
+    # 业务可读请求日志 + 请求追踪 ID + 基础安全响应头
+    import secrets as _secrets
+    from app.services import register_limit as _reg_limit
+
+    raw_req_id = (request.headers.get("X-Request-ID") or "").strip()
+    req_id = raw_req_id[:48] if raw_req_id and raw_req_id.replace("-", "").replace("_", "").isalnum() else _secrets.token_hex(8)
+    request.state.request_id = req_id
     path = request.url.path
     started = time.perf_counter()
     response = await call_next(request)
     elapsed_ms = (time.perf_counter() - started) * 1000
+
+    # 安全响应头（含防 MIME 嗅探、防 Referer 泄露与静态 SVG/Studio 沙箱保护）
+    response.headers.setdefault("X-Request-ID", req_id)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if path.startswith("/static/threejs-studio/"):
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    if path.startswith("/static/") and path.lower().endswith(".svg"):
+        response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+        response.headers.setdefault("Content-Disposition", "attachment")
+
     if path.startswith("/static"):
         return response
     # 高频轮询：成功且较快时静默，避免淹没业务日志
@@ -107,7 +140,10 @@ async def log_requests(request: Request, call_next):
         or (request.method == "GET" and path.startswith("/api/projects/") and path.count("/") == 3)
         or (request.method == "GET" and "/api/tools/tasks/" in path)
     )
-    msg = f"{request.method} {path} → {response.status_code} ({elapsed_ms:.0f}ms)"
+    ip = _reg_limit.client_ip(request) or "-"
+    uid = getattr(request.state, "user_id", None)
+    actor = f"u={uid}" if uid is not None else "anon"
+    msg = f"[{req_id}] {ip} {actor} {request.method} {path} → {response.status_code} ({elapsed_ms:.0f}ms)"
     if response.status_code >= 400:
         logger.warning(msg)
     elif elapsed_ms >= 3000:
@@ -169,6 +205,7 @@ async def _load_startup_model_settings() -> None:
 
 @app.on_event("startup")
 async def on_startup() -> None:
+    get_settings().validate_production_security()
     database_steps = (_load_startup_model_settings,)
     if settings.database_bootstrap_enabled:
         database_steps = (
@@ -233,6 +270,8 @@ async def _apply_schema_patches(engine_override: AsyncEngine | None = None) -> N
         await apply_team_schema_patches(conn)
         from app.media_schema import apply_media_schema_patches
         await apply_media_schema_patches(conn)
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0"))
         await conn.execute(text("ALTER TABLE drama_episodes ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 0"))
         await conn.execute(text("ALTER TABLE drama_assets ADD COLUMN IF NOT EXISTS image_revision VARCHAR(32)"))
         await conn.execute(text("ALTER TABLE shots ADD COLUMN IF NOT EXISTS tts_metadata JSON"))
@@ -567,14 +606,28 @@ async def seed_templates() -> None:
 @app.get(
     "/api/health",
     tags=["系统状态"],
-    summary="查看服务健康摘要",
-    description="无需登录。返回应用名称、模型配置摘要、数据库连接池和任务运行时状态；ok 表示任务运行时是否健康。此接口不会执行数据库业务读写或模型调用，不能代替业务接口验收。",
-    response_description="应用配置与任务运行时健康摘要，即使 ok 为 false 仍返回 HTTP 200。",
+    summary="查看服务最小健康探针",
+    description="无需登录，仅返回最小健康状态与站点名称，不暴露内部模型、连接池或任务队列明细。",
+    response_description="服务最小健康状态。",
 )
 async def health() -> dict:
-    from app.config import reload_settings
+    s = get_settings()
+    runtime = runtime_summary()
+    runtime_ok = bool(runtime.get("healthy"))
+    return {
+        "ok": runtime_ok,
+        "app": s.app_name,
+    }
 
-    s = reload_settings()
+
+@app.get(
+    "/api/admin/health",
+    tags=["admin"],
+    summary="管理员查看详细健康诊断",
+    description="仅限管理员登录访问，返回数据库连接池、任务运行时及模型配置诊断摘要。",
+)
+async def admin_health(user: User = Depends(get_current_admin)) -> dict:
+    s = get_settings()
     from app.database import pool_status
 
     runtime = runtime_summary()

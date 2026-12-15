@@ -71,8 +71,10 @@ def _scope_filters(user_id: int, mode: str, keyword: str) -> list:
     if mode in {"full", "image_text", "avatar", "threejs_base"}:
         filters.append(Project.pipeline_mode == mode)
     if keyword:
-        like = f"%{keyword}%"
-        filters.append(or_(Project.title.ilike(like), Project.error_msg.ilike(like)))
+        from app.services.sql_safe import escape_like
+
+        like = f"%{escape_like(keyword)}%"
+        filters.append(or_(Project.title.ilike(like, escape="\\"), Project.error_msg.ilike(like, escape="\\")))
     return filters
 
 

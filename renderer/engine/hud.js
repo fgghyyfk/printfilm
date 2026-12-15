@@ -5,7 +5,15 @@ function escapeHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeColor(val, fallback = '#22d3ee') {
+  const s = String(val ?? '').trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(s)) return s;
+  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(s)) return s;
+  return fallback;
 }
 
 function formatNumber(val, decimals = 0, useGrouping = true) {
@@ -30,7 +38,7 @@ function renderRichCaption(text, accentColor) {
     .map((part) => {
       if (part.startsWith('[[') && part.endsWith(']]')) {
         const inner = escapeHtml(part.slice(2, -2));
-        return `<span class="cap-hl" style="--hl:${accentColor}">${inner}</span>`;
+        return `<span class="cap-hl" style="--hl:${safeColor(accentColor)}">${inner}</span>`;
       }
       return escapeHtml(part);
     })
@@ -156,7 +164,7 @@ export class StudioHUD {
         const opacity = clamp(popP * 2.2, 0, 1);
         const val = lerp(k.from ?? 0, k.to ?? 100, easeOutCubic(rawP));
         const pulse = rawP >= 0.99 ? 1 + Math.sin((localT - delay - dur) * 5) * 0.025 : 1;
-        const accent = k.color || (i % 2 === 0 ? theme.primary : theme.secondary);
+        const accent = safeColor(k.color || (i % 2 === 0 ? theme.primary : theme.secondary));
         const numStr = `${escapeHtml(k.prefix || '')}${formatNumber(val, k.decimals ?? 0)}${escapeHtml(k.suffix || '')}`;
         const badgeHtml = k.badge
           ? `<span class="kpi-badge" style="background:${accent}">${escapeHtml(k.badge)}</span>`
@@ -236,7 +244,7 @@ export class StudioHUD {
       const elbowX = side === 'left' ? lx + cardW : lx;
       const elbowY = ly + 22;
       const midX = (ax + elbowX) * 0.5;
-      const color = c.color || '#22d3ee';
+      const color = safeColor(c.color, '#22d3ee');
       const op = clamp(c.opacity ?? 1, 0, 1);
 
       svgParts += `
@@ -278,7 +286,7 @@ export class StudioHUD {
         const x = clamp(f.pos.x, 36, width - 36);
         const y = clamp(f.pos.y, 40, height - 40);
         const cls = f.variant === 'bubble' ? 'float-bubble' : f.variant === 'tracer' ? 'float-tracer' : 'float-pill';
-        const color = f.color || '#22d3ee';
+        const color = safeColor(f.color, '#22d3ee');
         const scale = f.scale ?? 1;
         return `
           <div class="${cls}" style="left:${x.toFixed(1)}px; top:${y.toFixed(1)}px; --fl:${color}; opacity:${clamp(f.opacity ?? 1).toFixed(3)}; transform:translate(-50%, -100%) scale(${scale.toFixed(3)})">

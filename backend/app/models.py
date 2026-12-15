@@ -46,6 +46,10 @@ class User(Base):
     plan: Mapped[str] = mapped_column(String(32), default="free")
     # user | admin
     role: Mapped[str] = mapped_column(String(16), default="user")
+    # 账号启用状态；停用后拒绝登录与所有存量令牌
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # 令牌版本号；登出/改密/重置密码/停用时递增，立即使旧 JWT 失效
+    token_version: Mapped[int] = mapped_column(Integer, default=0)
     avatar_url: Mapped[str] = mapped_column(String(512), default="")
     # 联系手机，仅记录，不走短信验证
     phone: Mapped[str] = mapped_column(String(32), default="")
@@ -347,3 +351,42 @@ class ToolRun(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class UserApiKey(Base):
+    """用户个人 API 密钥，供 CLI 工具类与第三方 AI 智能体长期鉴权调用。"""
+
+    __tablename__ = "user_api_keys"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    # 明文前缀（如 yc_live_a1b2c3d4），用于列表辨识，不暴露完整密钥
+    key_prefix: Mapped[str] = mapped_column(String(32), index=True)
+    # 完整密钥的 SHA-256 十六进制哈希，数据库永不存明文
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    # 授权模块列表，["*"] 表示全模块可用
+    scopes: Mapped[list] = mapped_column(JSON, default=lambda: ["*"])
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SecurityAuditLog(Base):
+    """安全与运维操作只追加审计表（禁止通过业务接口删改）。"""
+
+    __tablename__ = "security_audit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_type: Mapped[str] = mapped_column(String(64), index=True)
+    outcome: Mapped[str] = mapped_column(String(24), default="success")
+    actor_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    actor_email: Mapped[str] = mapped_column(String(255), default="")
+    target_type: Mapped[str] = mapped_column(String(64), default="")
+    target_id: Mapped[str] = mapped_column(String(128), default="")
+    client_ip: Mapped[str] = mapped_column(String(64), default="")
+    user_agent: Mapped[str] = mapped_column(String(255), default="")
+    request_id: Mapped[str] = mapped_column(String(64), default="")
+    detail_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)

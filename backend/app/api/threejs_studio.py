@@ -72,7 +72,11 @@ class ThreejsRenderRequest(BaseModel):
     spec: dict[str, Any] = Field(..., description="标准 Three.js 剧本 JSON")
     aspect: str = Field(default="9:16", pattern="^(9:16|16:9)$", description="导出画幅")
     fps: int = Field(default=30, ge=24, le=60, description="导出帧率（30 或 60）")
-    render_engine: str = Field(default="threejs", pattern="^(threejs|blender)$", description="渲染引擎档位：threejs 标准版 | blender 电影级 GPU 精渲")
+    render_engine: str = Field(
+        default="threejs",
+        pattern="^(threejs|blender|blender_cycles)$",
+        description="渲染引擎档位：threejs 标准版 | blender 电影级 EEVEE GPU | blender_cycles 漫剧光追 Cycles GPU",
+    )
     voice_id: str = Field(default="", max_length=128, description="配音音色 ID（空则用平台默认）")
     tts_provider: str = Field(default="auto", pattern="^(auto|edge_tts|local_indextts|none)$", description="配音引擎策略")
     bgm_mode: str = Field(default="auto", pattern="^(auto|math_bgm|acestep|none)$", description="背景音乐策略")
@@ -86,7 +90,7 @@ class ThreejsQuoteRequest(BaseModel):
     spec: dict[str, Any] = Field(..., description="标准 Three.js 剧本 JSON")
     aspect: str = Field(default="9:16", pattern="^(9:16|16:9)$", description="导出画幅")
     fps: int = Field(default=30, ge=24, le=60, description="导出帧率（30 或 60）")
-    render_engine: str = Field(default="threejs", pattern="^(threejs|blender)$", description="渲染引擎档位")
+    render_engine: str = Field(default="threejs", pattern="^(threejs|blender|blender_cycles)$", description="渲染引擎档位")
     voice_id: str = Field(default="", max_length=128, description="配音音色 ID")
     tts_provider: str = Field(default="auto", pattern="^(auto|edge_tts|local_indextts|none)$", description="配音引擎策略")
     bgm_mode: str = Field(default="auto", pattern="^(auto|math_bgm|acestep|none)$", description="背景音乐策略")
@@ -121,9 +125,9 @@ def _serialize_threejs_task(task: TaskRun) -> dict[str, Any]:
 @router.get(
     "/catalog",
     summary="获取 Three.js 科普底座目录",
-    description="无需登录，返回可用 3D 底座、配色主题、吉祥物模式及示例预设剧本。",
+    description="需要登录，返回可用 3D 底座、配色主题、吉祥物模式及示例预设剧本。",
 )
-async def catalog() -> dict[str, Any]:
+async def catalog(_user: User = Depends(get_current_user)) -> dict[str, Any]:
     """返回前端展示与预览所需的全部底座元数据，并附带双档位渲染引擎在线状态与单价。"""
     base_catalog = get_threejs_catalog()
     blender_status = await check_blender_health()
@@ -147,6 +151,15 @@ async def catalog() -> dict[str, Any]:
                 "available": bool(blender_status.get("available")),
                 "active_jobs": int(blender_status.get("active_jobs") or 0),
             },
+            {
+                "id": "blender_cycles",
+                "name": "漫剧光追档（Cycles GPU）",
+                "badge": "皮克斯级光追",
+                "desc": "RTX 3090 Cycles 路径追踪 + AI 降噪 + 浅景深，自动挂载全彩 2K PBR 角色高模",
+                "rate_fen_per_sec": threejs_rate_fen_per_sec(render_engine="blender_cycles"),
+                "available": bool(blender_status.get("available")),
+                "active_jobs": int(blender_status.get("active_jobs") or 0),
+            },
         ],
     }
 
@@ -155,7 +168,10 @@ async def catalog() -> dict[str, Any]:
     "/presets/{preset_id}",
     summary="获取单个示例预设剧本",
 )
-async def get_preset(preset_id: str) -> dict[str, Any]:
+async def get_preset(
+    preset_id: str,
+    _user: User = Depends(get_current_user),
+) -> dict[str, Any]:
     """按 preset_id 返回对应示例 JSON 剧本。"""
     spec = get_preset_spec(preset_id)
     if spec is None:
@@ -166,12 +182,13 @@ async def get_preset(preset_id: str) -> dict[str, Any]:
 @router.get(
     "/math-curriculum",
     summary="获取小学 1~6 年级数学 3D 动画课程案例馆",
-    description="无需登录，返回年级/领域元数据、全库统计与 36 集课程摘要（不含完整 spec），支持按年级、领域与关键词筛选。",
+    description="需要登录，返回年级/领域元数据、全库统计与 36 集课程摘要（不含完整 spec），支持按年级、领域与关键词筛选。",
 )
 async def math_curriculum(
     grade: int | None = Query(None, ge=1, le=6, description="年级 1~6，留空为全部"),
     domain: str | None = Query(None, max_length=32, description="知识领域 ID，留空为全部"),
     q: str | None = Query(None, max_length=60, description="搜索关键词（标题/知识要点/口诀）"),
+    _user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """返回案例馆首屏课程摘要列表。"""
     return get_math_curriculum(grade=grade, domain=domain, q=q)
@@ -180,9 +197,12 @@ async def math_curriculum(
 @router.get(
     "/math-curriculum/{course_id}",
     summary="获取单集数学 3D 动画课程详情",
-    description="无需登录，返回单集完整 spec（可直接用于 3D 播放器与工作台二创）与章节大纲。",
+    description="需要登录，返回单集完整 spec（可直接用于 3D 播放器与工作台二创）与章节大纲。",
 )
-async def math_course_detail(course_id: str) -> dict[str, Any]:
+async def math_course_detail(
+    course_id: str,
+    _user: User = Depends(get_current_user),
+) -> dict[str, Any]:
     """按课程 ID 返回单集完整详情。"""
     course = get_math_course(course_id)
     if course is None:
@@ -193,9 +213,12 @@ async def math_course_detail(course_id: str) -> dict[str, Any]:
 @router.get(
     "/math-curriculum/{course_id}/audio-manifest",
     summary="查询单集数学课老师配音缓存清单",
-    description="无需登录，只读检查本集各幕配音是否已合成（不触发合成），返回已就绪幕的音频地址、真实时长与句级字幕。",
+    description="需要登录，只读检查本集各幕配音是否已合成（不触发合成），返回已就绪幕的音频地址、真实时长与句级字幕。",
 )
-async def math_course_audio_manifest(course_id: str) -> dict[str, Any]:
+async def math_course_audio_manifest(
+    course_id: str,
+    _user: User = Depends(get_current_user),
+) -> dict[str, Any]:
     """返回本集各幕配音缓存就绪情况。"""
     try:
         return get_course_audio_manifest(course_id)
@@ -206,9 +229,13 @@ async def math_course_audio_manifest(course_id: str) -> dict[str, Any]:
 @router.get(
     "/math-curriculum/{course_id}/scenes/{scene_idx}/audio",
     summary="获取（必要时即时合成）某一幕的老师配音",
-    description="无需登录，命中磁盘缓存直接返回；否则用 edge-tts 温柔女声逐句合成并混入课堂 BGM，返回音频地址、真实时长与精确 cues。",
+    description="需要登录，命中磁盘缓存直接返回；否则用 edge-tts 温柔女声逐句合成并混入课堂 BGM，返回音频地址、真实时长与精确 cues。",
 )
-async def math_scene_audio(course_id: str, scene_idx: int) -> dict[str, Any]:
+async def math_scene_audio(
+    course_id: str,
+    scene_idx: int,
+    _user: User = Depends(get_current_user),
+) -> dict[str, Any]:
     """返回某一幕的配音音频与句级时间轴。"""
     try:
         return await ensure_scene_audio(course_id, scene_idx)
@@ -274,11 +301,11 @@ async def plan_spec(
 @router.post(
     "/quote",
     summary="Three.js 渲染导出点数报价",
-    description="无需登录即可查看报价；已登录时一并返回当前可用余额（余额 - 冻结）与是否足额。与提交渲染时的预扣同一公式。",
+    description="需要登录；返回透明报价、当前可用余额（余额 - 冻结）与是否足额。与提交渲染时的预扣同一公式。",
 )
 async def quote_render(
     body: ThreejsQuoteRequest,
-    user: User | None = Depends(get_optional_user),
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """按剧本时长、帧率与配音策略返回透明报价；未登录时 balance_fen 为 null。"""
     quote = estimate_threejs_render_quote(
@@ -319,7 +346,7 @@ async def submit_render(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    if body.render_engine == "blender":
+    if body.render_engine in ("blender", "blender_cycles"):
         if not get_blender_renderer_url():
             raise HTTPException(status_code=503, detail="当前未配置 Blender GPU 电影级渲染节点")
         health = await check_blender_health(force=True)
@@ -414,9 +441,9 @@ def _user_models_dir(user_id: int) -> Path:
 @router.get(
     "/models",
     summary="获取 Blender 精模 .glb 模型库",
-    description="返回平台官方 Blender 4.5 精雕导出的 .glb 资产；已登录时一并返回当前用户上传/转换的个人模型。",
+    description="需要登录；返回平台官方精模 .glb 资产及当前用户上传/转换的个人模型。",
 )
-async def list_glb_models(user: User | None = Depends(get_optional_user)) -> dict[str, Any]:
+async def list_glb_models(user: User = Depends(get_current_user)) -> dict[str, Any]:
     """列出官方与个人 .glb 3D 模型资产。"""
     mine: list[dict[str, Any]] = []
     if user is not None:
@@ -438,21 +465,27 @@ async def list_glb_models(user: User | None = Depends(get_optional_user)) -> dic
 @router.post(
     "/models/upload",
     summary="上传 .glb 或在线将 Blender .blend 转为 Three.js .glb",
-    description="需要登录；支持直接上传 .glb（即时可用），或上传 Blender 源文件 .blend（自动发往 10.10.1.84 Blender 4.5 转为网页 .glb）。单文件上限 30MB。",
+    description="需要登录；支持直接上传 .glb（即时可用），或上传 Blender 源文件 .blend 由渲染服务转为网页 .glb。单文件上限 30MB。",
 )
 async def upload_glb_or_blend(
     file: UploadFile = File(...),
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """接收用户 .glb 或 .blend 文件并落盘为可直接在线预览的 .glb 地址。"""
+    from app.services.upload_guard import read_upload_limited, validate_glb_or_blend_magic
+
     filename = (file.filename or "model.glb").strip()
     ext = Path(filename).suffix.lower()
     if ext not in {".glb", ".blend"}:
         raise HTTPException(status_code=400, detail="仅支持上传 .glb 模型或 Blender .blend 工程文件")
 
-    raw = await file.read()
-    if not raw or len(raw) > _MAX_GLB_UPLOAD_BYTES:
-        raise HTTPException(status_code=400, detail="文件为空或超过 30MB 上限")
+    raw = await read_upload_limited(
+        file,
+        max_bytes=_MAX_GLB_UPLOAD_BYTES,
+        empty_detail="文件为空",
+        too_large_detail="文件超过 30MB 上限",
+    )
+    validate_glb_or_blend_magic(raw, ext)
 
     converted = False
     if ext == ".blend":
@@ -460,10 +493,9 @@ async def upload_glb_or_blend(
             glb_bytes = await convert_blend_to_glb(raw)
             converted = True
         except RuntimeError as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
+            logger.warning("Blender 模型转换失败: %s", exc)
+            raise HTTPException(status_code=502, detail="Blender 模型转换服务暂不可用，请稍后重试") from exc
     else:
-        if raw[:4] != b"glTF":
-            raise HTTPException(status_code=400, detail="无效的 .glb 文件头，请确认从 Blender 导出为 glTF Binary (.glb)")
         glb_bytes = raw
 
     safe_stem = "".join(ch for ch in Path(filename).stem if ch.isalnum() or ch in ("-", "_", "\u4e00" <= ch <= "\u9fff"))[:32] or "model"

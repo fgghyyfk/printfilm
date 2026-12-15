@@ -20,6 +20,7 @@ import { resolveChromeExecutable } from './scripts/render.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.RENDERER_PORT || 8196);
 const API_KEY = (process.env.RENDERER_API_KEY || '').trim();
+const ALLOW_UNAUTH = (process.env.RENDERER_ALLOW_UNAUTH || '').trim().toLowerCase() === 'true';
 const MAX_CONCURRENCY = Math.max(1, Number(process.env.RENDER_MAX_CONCURRENCY || 2));
 const STATIC_ROOT = path.resolve(process.env.RENDERER_STATIC_ROOT || '/app/static');
 const WORK_ROOT = path.resolve(process.env.RENDERER_WORK_ROOT || path.join(__dirname, '.jobs'));
@@ -63,10 +64,30 @@ function readBody(req) {
   });
 }
 
+function isWithinRoot(targetPath, rootDir) {
+  const resolvedTarget = path.resolve(targetPath);
+  const resolvedRoot = path.resolve(rootDir);
+  return resolvedTarget === resolvedRoot || resolvedTarget.startsWith(resolvedRoot + path.sep);
+}
+
+function assertAllowedPath(rawPath, label) {
+  if (!rawPath) return '';
+  const resolved = path.resolve(String(rawPath));
+  if (!isWithinRoot(resolved, WORK_ROOT) && !isWithinRoot(resolved, STATIC_ROOT)) {
+    throw new Error(`非法路径参数 ${label}`);
+  }
+  return resolved;
+}
+
 function checkAuth(req, res) {
-  if (!API_KEY) return true;
-  const auth = String(req.headers.authorization || '');
-  if (auth === `Bearer ${API_KEY}`) return true;
+  if (!API_KEY) {
+    if (ALLOW_UNAUTH) return true;
+    json(res, 503, { detail: 'RENDERER_API_KEY 未配置，拒绝未鉴权访问' });
+    return false;
+  }
+  const expected = Buffer.from(`Bearer ${API_KEY}`, 'utf8');
+  const got = Buffer.from(String(req.headers.authorization || ''), 'utf8');
+  if (expected.length === got.length && crypto.timingSafeEqual(expected, got)) return true;
   json(res, 401, { detail: 'Unauthorized' });
   return false;
 }
@@ -200,7 +221,7 @@ const server = http.createServer(async (req, res) => {
       const jobDir = path.join(WORK_ROOT, id);
       fs.mkdirSync(jobDir, { recursive: true });
 
-      let specPath = body.spec_path ? path.resolve(body.spec_path) : '';
+      let specPath = body.spec_path ? assertAllowedPath(body.spec_path, 'spec_path') : '';
       if (!specPath && body.spec) {
         specPath = path.join(jobDir, 'spec.json');
         fs.writeFileSync(specPath, JSON.stringify(body.spec), 'utf8');
@@ -210,7 +231,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      let featuresPath = body.features_path ? path.resolve(body.features_path) : '';
+      let featuresPath = body.features_path ? assertAllowedPath(body.features_path, 'features_path') : '';
       if (!featuresPath && body.audio_features) {
         featuresPath = path.join(jobDir, 'features.json');
         fs.writeFileSync(featuresPath, JSON.stringify(body.audio_features), 'utf8');
@@ -226,9 +247,9 @@ const server = http.createServer(async (req, res) => {
         error: null,
         specPath,
         featuresPath,
-        audioPath: body.audio_path ? path.resolve(body.audio_path) : '',
-        outMp4: body.out_mp4 ? path.resolve(body.out_mp4) : '',
-        previewDir: body.preview_dir ? path.resolve(body.preview_dir) : '',
+        audioPath: body.audio_path ? assertAllowedPath(body.audio_path, 'audio_path') : '',
+        outMp4: body.out_mp4 ? assertAllowedPath(body.out_mp4, 'out_mp4') : '',
+        previewDir: body.preview_dir ? assertAllowedPath(body.preview_dir, 'preview_dir') : '',
         aspect,
         width: Number(body.width || dims[0]),
         height: Number(body.height || dims[1]),

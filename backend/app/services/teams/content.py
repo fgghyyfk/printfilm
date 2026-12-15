@@ -64,7 +64,10 @@ async def list_projects(db, team_id: int, user_id: int, page: int, page_size: in
     stmt, status_expr = card_query()
     filters = [DramaProject.team_id == team_id]
     if q.strip():
-        filters.append(or_(DramaProject.title.ilike(f"%{q.strip()}%"), DramaProject.description.ilike(f"%{q.strip()}%")))
+        from app.services.sql_safe import escape_like
+
+        esc = f"%{escape_like(q.strip())}%"
+        filters.append(or_(DramaProject.title.ilike(esc, escape="\\"), DramaProject.description.ilike(esc, escape="\\")))
     if status:
         filters.append(status_expr == status)
     total = int(await db.scalar(select(func.count()).select_from(DramaProject).where(*filters)) or 0)
@@ -88,7 +91,9 @@ async def list_assets(db, team_id: int, user_id: int, page: int, page_size: int,
         raise HTTPException(404, "团队项目不存在")
     filters = [DramaProject.team_id == team_id, DramaAsset.type.in_(("character", "scene", "prop", "voice"))]
     if q.strip():
-        filters.append(DramaAsset.name.ilike(f"%{q.strip()}%"))
+        from app.services.sql_safe import escape_like
+
+        filters.append(DramaAsset.name.ilike(f"%{escape_like(q.strip())}%", escape="\\"))
     if asset_type:
         filters.append(DramaAsset.type == asset_type)
     if project_id is not None:

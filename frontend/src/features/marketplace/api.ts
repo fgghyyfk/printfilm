@@ -51,7 +51,10 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
   }
   const result = await response.json().catch(() => ({}))
   if (!response.ok) {
-    if (response.status === 401) window.location.assign(`/auth?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+    if (response.status === 401) {
+      localStorage.removeItem('token')
+      window.location.assign(`/auth?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+    }
     const detail = result?.detail
     throw Object.assign(new Error(explainMarketplaceError(detail, response.status)), { code: marketplaceErrorCode(detail), status: response.status })
   }
@@ -70,7 +73,10 @@ export async function letterFile(id: number): Promise<Blob> {
     throw new Error('授权函暂时无法打开')
   }
   if (!response.ok) {
-    if (response.status === 401) window.location.assign(`/auth?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+    if (response.status === 401) {
+      localStorage.removeItem('token')
+      window.location.assign(`/auth?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+    }
     const result = await response.json().catch(() => ({}))
     const detail = result?.detail
     throw Object.assign(new Error(explainMarketplaceError(detail, response.status)), { code: marketplaceErrorCode(detail), status: response.status })

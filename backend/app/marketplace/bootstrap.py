@@ -22,10 +22,16 @@ def install(app: FastAPI) -> None:
 
     from . import admin, api, authorization, media, uploads, workspace, series, commerce, handoff, drama_publish
     from .dependencies import enabled
+    from app.deps import get_current_admin
 
     for router in (api.router, uploads.router, workspace.router, media.router, authorization.router, series.router, commerce.router, handoff.router, drama_publish.router):
         app.include_router(router, prefix="/api/marketplace", dependencies=[Depends(enabled)], tags=["下游作品与招募"])
-    app.include_router(admin.router, prefix="/api/admin/marketplace", dependencies=[Depends(enabled)], tags=["下游运营"])
+    app.include_router(
+        admin.router,
+        prefix="/api/admin/marketplace",
+        dependencies=[Depends(enabled), Depends(get_current_admin)],
+        tags=["下游运营"],
+    )
 
 
 async def apply_marketplace_switch() -> None:

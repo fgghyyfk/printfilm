@@ -73,8 +73,10 @@ async def list_elements(db: AsyncSession, user: User, *, category: str = "", q: 
     if category in CATEGORIES:
         base = base.where(EcomElement.category == category)
     if q.strip():
-        like = f"%{q.strip()[:20]}%"
-        base = base.where(or_(EcomElement.name.ilike(like), EcomElement.prompt.ilike(like)))
+        from app.services.sql_safe import escape_like
+
+        like = f"%{escape_like(q.strip()[:20])}%"
+        base = base.where(or_(EcomElement.name.ilike(like, escape="\\"), EcomElement.prompt.ilike(like, escape="\\")))
     rows = list((await db.execute(base.order_by(EcomElement.scope.desc(), EcomElement.category,
                                                 EcomElement.sort_order, EcomElement.id))).scalars())
     if industry:

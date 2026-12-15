@@ -38,17 +38,15 @@ async def upload_avatar_image(
     project = await _get_owned_project(db, project_id, user)
     if project.status in _BUSY:
         raise HTTPException(status_code=409, detail="生成进行中，无法更换照片")
-    ext = _ALLOWED.get((file.content_type or "").lower())
-    if not ext:
-        suffix = Path(file.filename or "").suffix.lower()
-        if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
-            raise HTTPException(status_code=400, detail="仅支持 JPG / PNG / WebP")
-        ext = ".jpg" if suffix == ".jpeg" else suffix
-    raw = await file.read()
-    if not raw:
-        raise HTTPException(status_code=400, detail="空文件")
-    if len(raw) > _MAX_BYTES:
-        raise HTTPException(status_code=400, detail="照片不能超过 10MB")
+    from app.services.upload_guard import detect_and_validate_image, read_upload_limited
+
+    raw = await read_upload_limited(
+        file,
+        max_bytes=_MAX_BYTES,
+        empty_detail="空文件",
+        too_large_detail="照片不能超过 10MB",
+    )
+    ext = detect_and_validate_image(raw, allowed_formats={"JPEG", "PNG", "WEBP"})
     # 文件名带版本，避免浏览器 / CDN 缓存旧照片
     version = sum(1 for _ in storage.project_dir(project_id).glob("avatar_portrait_*")) + 1
     dest = storage.project_dir(project_id) / f"avatar_portrait_{version}{ext}"

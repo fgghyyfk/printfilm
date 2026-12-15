@@ -97,8 +97,12 @@ async def update_product(product_id: int, body: dict, db: AsyncSession = Depends
 @router.post("/{product_id}/colors", summary="追加颜色款")
 async def add_color(product_id: int, name: str = Form(""), file: UploadFile = File(...),
                     db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
-    row = await _guard(db, svc.add_color(db, user, product_id, name=name, data=await file.read(),
-                                         filename=file.filename or "image.jpg"))
+    from app.services.upload_guard import detect_and_validate_image, read_upload_limited
+
+    raw = await read_upload_limited(file, max_bytes=15 * 1024 * 1024, too_large_detail="图片不能超过 15MB")
+    ext = detect_and_validate_image(raw, allowed_formats={"JPEG", "PNG", "WEBP"})
+    row = await _guard(db, svc.add_color(db, user, product_id, name=name, data=raw,
+                                         filename=file.filename or f"image{ext}"))
     return svc.to_out(row)
 
 
@@ -122,7 +126,11 @@ async def color_photo(product_id: int, index: int, db: AsyncSession = Depends(ge
 @router.put("/{product_id}/colors/{index}/cutout", summary="保存浏览器抠好的透明底 PNG（原图保留，可切回）")
 async def set_color_cutout(product_id: int, index: int, file: UploadFile = File(...), db: AsyncSession = Depends(get_db),
                            user: User = Depends(get_current_user)) -> dict:
-    row = await _guard(db, svc.set_color_cutout(db, user, product_id, index, await file.read(), file.filename or "cutout.png"))
+    from app.services.upload_guard import detect_and_validate_image, read_upload_limited
+
+    raw = await read_upload_limited(file, max_bytes=15 * 1024 * 1024, too_large_detail="抠图文件不能超过 15MB")
+    ext = detect_and_validate_image(raw, allowed_formats={"PNG", "WEBP"})
+    row = await _guard(db, svc.set_color_cutout(db, user, product_id, index, raw, file.filename or f"cutout{ext}"))
     return svc.to_out(row)
 
 
@@ -135,7 +143,11 @@ async def restore_color_photo(product_id: int, index: int, db: AsyncSession = De
 @router.put("/{product_id}/colors/{index}/real", summary="设置颜色款的实物图")
 async def set_color_real(product_id: int, index: int, file: UploadFile = File(...), db: AsyncSession = Depends(get_db),
                          user: User = Depends(get_current_user)) -> dict:
-    row = await _guard(db, svc.set_color_real(db, user, product_id, index, (await file.read(), file.filename or "real.jpg")))
+    from app.services.upload_guard import detect_and_validate_image, read_upload_limited
+
+    raw = await read_upload_limited(file, max_bytes=15 * 1024 * 1024, too_large_detail="图片不能超过 15MB")
+    ext = detect_and_validate_image(raw, allowed_formats={"JPEG", "PNG", "WEBP"})
+    row = await _guard(db, svc.set_color_real(db, user, product_id, index, (raw, file.filename or f"real{ext}")))
     return svc.to_out(row)
 
 
@@ -148,7 +160,11 @@ async def clear_color_real(product_id: int, index: int, db: AsyncSession = Depen
 @router.put("/{product_id}/fabric", summary="设置面料实拍图")
 async def set_fabric(product_id: int, file: UploadFile = File(...), db: AsyncSession = Depends(get_db),
                      user: User = Depends(get_current_user)) -> dict:
-    row = await _guard(db, svc.set_fabric(db, user, product_id, (await file.read(), file.filename or "fabric.jpg")))
+    from app.services.upload_guard import detect_and_validate_image, read_upload_limited
+
+    raw = await read_upload_limited(file, max_bytes=15 * 1024 * 1024, too_large_detail="图片不能超过 15MB")
+    ext = detect_and_validate_image(raw, allowed_formats={"JPEG", "PNG", "WEBP"})
+    row = await _guard(db, svc.set_fabric(db, user, product_id, (raw, file.filename or f"fabric{ext}")))
     return svc.to_out(row)
 
 
@@ -161,7 +177,15 @@ async def clear_fabric(product_id: int, db: AsyncSession = Depends(get_db), user
 async def add_references(product_id: int, kind: str = Form("own", description="own 自己的 | competitor 竞品"),
                          files: list[UploadFile] = File(...), db: AsyncSession = Depends(get_db),
                          user: User = Depends(get_current_user)) -> dict:
-    items = [(await f.read(), f.filename or "ref.jpg") for f in files]
+    from app.services.upload_guard import detect_and_validate_image, read_upload_limited
+
+    if len(files) > 20:
+        raise HTTPException(status_code=400, detail="单次最多上传 20 张参考图")
+    items = []
+    for f in files:
+        raw = await read_upload_limited(f, max_bytes=15 * 1024 * 1024, too_large_detail="单张参考图不能超过 15MB")
+        ext = detect_and_validate_image(raw, allowed_formats={"JPEG", "PNG", "WEBP"})
+        items.append((raw, f.filename or f"ref{ext}"))
     return svc.to_out(await _guard(db, svc.add_references(db, user, product_id, kind=kind, files=items)))
 
 

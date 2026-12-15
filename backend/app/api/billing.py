@@ -86,10 +86,10 @@ async def wallet(user: User = Depends(get_current_user)) -> dict:
 @router.get(
     "/skus",
     summary="获取充值套餐",
-    description="无需登录，返回可购买的充值套餐、支持的支付方式及计费倍率。",
+    description="需要登录，返回可购买的充值套餐、支持的支付方式及计费倍率。",
     response_description="充值套餐与支付方式",
 )
-async def list_skus() -> dict:
+async def list_skus(_user: User = Depends(get_current_user)) -> dict:
     return {
         "skus": billing.SKUS,
         "pay_types": ["alipay", "wxpay"],
@@ -254,7 +254,8 @@ async def create_order(
             clientip=_client_ip(request),
         )
     except ValueError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        logger.warning("epay order creation failed: %s", exc)
+        raise HTTPException(status_code=503, detail="支付渠道暂不可用，请稍后重试") from exc
     return {
         **base,
         "trade_no": mapi.get("trade_no") or "",
@@ -604,7 +605,13 @@ async def epay_notify(request: Request, db: AsyncSession = Depends(get_db)) -> P
         params = {k: str(v) for k, v in request.query_params.items()}
 
     if not epay.verify(params):
-        logger.warning("epay notify bad sign: %s", params)
+        logger.warning("epay notify bad sign out_trade_no=%s", str(params.get("out_trade_no") or "")[:64])
+        return PlainTextResponse("fail", status_code=400)
+
+    expected_pid = str(get_settings().epay_pid or "").strip()
+    got_pid = str(params.get("pid") or "").strip()
+    if expected_pid and got_pid and got_pid != expected_pid:
+        logger.warning("epay notify pid mismatch out_trade_no=%s", str(params.get("out_trade_no") or "")[:64])
         return PlainTextResponse("fail", status_code=400)
 
     if not _notify_success(params):
@@ -625,6 +632,9 @@ async def epay_notify(request: Request, db: AsyncSession = Depends(get_db)) -> P
     if not order:
         logger.warning("epay notify unknown order %s", out_trade_no)
         return PlainTextResponse("fail", status_code=404)
+    if (order.provider or "epay") != "epay":
+        logger.warning("epay notify provider mismatch order=%s provider=%s", out_trade_no, order.provider)
+        return PlainTextResponse("fail", status_code=400)
 
     # amount check
     try:

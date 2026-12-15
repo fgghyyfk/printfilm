@@ -462,18 +462,28 @@
     window.__STUDIO__ = { engine, hud, orchestrator, spec: null };
     window.renderAt = (t, frameIdx = 0) => orchestrator.renderAt(t, frameIdx);
 
+    function safeSameOriginPath(rawUrl) {
+      const s = String(rawUrl || '').trim();
+      if (!s) return '';
+      if (!s.startsWith('/') || s.startsWith('//') || s.includes('..') || /[\s<>"'`\\]/.test(s)) {
+        throw new Error('Disallowed resource URL');
+      }
+      return s;
+    }
+
     async function loadAndRender(spec, audioFeatures = null) {
       await orchestrator.load(spec, audioFeatures);
       window.__STUDIO__.spec = spec;
       window.renderAt(0, 0);
       window.__READY__ = true;
       if (embedMode && window.parent !== window) {
-        window.parent.postMessage({ type: 'STUDIO_READY', totalDuration: orchestrator.totalDuration }, '*');
+        window.parent.postMessage({ type: 'STUDIO_READY', totalDuration: orchestrator.totalDuration }, window.location.origin);
       }
     }
 
     if (embedMode) {
       window.addEventListener('message', async (ev) => {
+        if (ev.origin !== window.location.origin) return;
         const msg = ev.data || {};
         try {
           if (msg.type === 'LOAD_SPEC' && msg.spec) {
@@ -487,25 +497,26 @@
         } catch (err) {
           console.error('Embed command failed:', err);
           if (window.parent !== window) {
-            window.parent.postMessage({ type: 'STUDIO_ERROR', error: String(err) }, '*');
+            window.parent.postMessage({ type: 'STUDIO_ERROR', error: String(err) }, window.location.origin);
           }
         }
       });
       if (window.parent !== window) {
-        window.parent.postMessage({ type: 'STUDIO_BOOTED' }, '*');
+        window.parent.postMessage({ type: 'STUDIO_BOOTED' }, window.location.origin);
       }
     }
 
     async function boot() {
       if (embedMode && !specUrl) return;
-      const targetSpec = specUrl || '/examples/05_hybrid_showcase.json';
+      const targetSpec = safeSameOriginPath(specUrl || '/examples/05_hybrid_showcase.json');
       const specRes = await fetch(targetSpec);
       if (!specRes.ok) throw new Error(`Failed to load spec: ${targetSpec}`);
       const spec = await specRes.json();
 
       let audioFeatures = null;
       if (featuresUrl) {
-        const afRes = await fetch(featuresUrl);
+        const safeFeat = safeSameOriginPath(featuresUrl);
+        const afRes = await fetch(safeFeat);
         if (afRes.ok) audioFeatures = await afRes.json();
       }
 

@@ -159,10 +159,11 @@ def public_series_filters():
     description='允许访客访问。按标题 q、分类 category 筛选已公开系列，按 ID 倒序分页；仅返回满足系列及分集公开条件的内容。',
     response_description='系列详情 items 与分页信息 meta。',
 )
-async def list_series(db: DB, q: str = Query("", max_length=100), category: str = Query("", max_length=60), page_number: int = Query(1, alias="page", ge=1), page_size: int = Query(20, ge=1, le=100)):
+async def list_series(db: DB, _user: Actor, q: str = Query("", max_length=100), category: str = Query("", max_length=60), page_number: int = Query(1, alias="page", ge=1), page_size: int = Query(20, ge=1, le=100)):
     query = select(Series).where(*public_series_filters())
     if q:
-        query = query.where(Series.title.ilike(f"%{q}%"))
+        esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.where(Series.title.ilike(f"%{esc}%", escape="\\"))
     if category:
         query = query.where(Series.category == category)
     records, meta = await page(db, query.order_by(Series.id.desc()), page_number, page_size)
@@ -179,7 +180,7 @@ async def import_sources(db: DB, user: Actor):
     """列出当前用户可明确选择导入的漫剧项目和已生成分集。"""
     from .drama_publish import publish_context
     active_teams = select(TeamMember.team_id).where(
-        TeamMember.user_id == user.id, TeamMember.active.is_(True),
+        TeamMember.user_id == user.id, TeamMember.active.is_(True), TeamMember.role == "owner",
     )
     projects = list((await db.execute(select(DramaProject).where(
         DramaProject.user_id == user.id,
@@ -198,7 +199,7 @@ async def import_sources(db: DB, user: Actor):
     description='访客仅可读取公开系列；作者和管理员可查看未删除的草稿及审核信息。不存在或无权访问时返回 404。',
     response_description='系列详情及按权限返回的分集信息。',
 )
-async def get_series(series_id: int, db: DB, user: Visitor):
+async def get_series(series_id: int, db: DB, user: Actor):
     item = await db.get(Series, series_id)
     private = bool(item and user and not item.deleted_at and (item.owner_id == user.id or user.role == "admin"))
     if not item or item.deleted_at or (not private and item.blocked):

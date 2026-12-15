@@ -110,7 +110,26 @@ def build_reset_link(token: str) -> str:
     return f"{base}/auth?mode=reset&token={token}"
 
 
-async def request_password_reset(db: AsyncSession, email: str) -> dict[str, Any]:
+async def _send_reset_email_bg(user_id: int, email_norm: str, body: str) -> None:
+    """后台发送重置邮件，避免同步 SMTP 耗时形成邮箱存在性时间侧信道。"""
+    sent = await send_email(
+        to_addrs=[email_norm],
+        subject="PRINTFILM 密码重置",
+        body=body,
+    )
+    if not sent:
+        logger.warning(
+            "password reset email not sent (smtp off or failed) user_id=%s",
+            user_id,
+        )
+
+
+async def request_password_reset(
+    db: AsyncSession,
+    email: str,
+    *,
+    background_tasks: Any = None,
+) -> dict[str, Any]:
     """
     发起找回：写 Redis token 并尝试发信。
     始终返回统一成功文案（防枚举）；Redis 不可用时抛错。
@@ -136,17 +155,10 @@ async def request_password_reset(db: AsyncSession, email: str) -> dict[str, Any]
         f"请在 30 分钟内打开以下链接设置新密码：\n{link}\n\n"
         "如非本人操作，请忽略本邮件。"
     )
-    sent = await send_email(
-        to_addrs=[email_norm],
-        subject="PRINTFILM 密码重置",
-        body=body,
-    )
-    if not sent:
-        logger.warning(
-            "password reset email not sent (smtp off or failed) user_id=%s email=%s",
-            user.id,
-            email_norm,
-        )
+    if background_tasks is not None:
+        background_tasks.add_task(_send_reset_email_bg, int(user.id), email_norm, body)
+    else:
+        await _send_reset_email_bg(int(user.id), email_norm, body)
     return {"ok": True, "message": GENERIC_OK_MESSAGE}
 
 
@@ -155,12 +167,15 @@ async def apply_password_reset(
     *,
     token: str,
     new_password: str,
-) -> None:
-    """校验 token 后更新密码；token 一次性消费。"""
+) -> int:
+    """校验 token 后更新密码并递增 token_version 使存量 JWT 立即失效；token 一次性消费。"""
     redis_client = get_redis_client()
     user_id = consume_reset_token(redis_client, token)
     user = await get_user_by_id(db, user_id)
     if not user:
         raise InvalidTokenError("重置链接无效或已过期")
     user.hashed_password = hash_password(new_password)
+    cur_tv = getattr(user, "token_version", 0)
+    user.token_version = (cur_tv + 1) if isinstance(cur_tv, int) else 1
     await db.commit()
+    return int(user.id)

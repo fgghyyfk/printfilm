@@ -8,7 +8,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,11 +58,18 @@ class RoutingSnapshot:
 _routing_snapshot = RoutingSnapshot(channels=[], logical_models=[], default_models=DefaultModels())
 
 
-# 从 secret_key 派生 Fernet 密钥
-def _fernet() -> Fernet:
-    digest = hashlib.sha256(get_settings().secret_key.encode("utf-8")).digest()
-    key = base64.urlsafe_b64encode(digest)
-    return Fernet(key)
+# 从独立加密密钥列表（或兼容回退 secret_key）派生 MultiFernet，支持零停机密钥轮换
+def _fernet() -> MultiFernet:
+    s = get_settings()
+    raw_keys = [k.strip() for k in (s.settings_encryption_keys or "").split(",") if k.strip()]
+    # 始终把 secret_key 作为最后一把兼容解密密钥，避免拆分密钥时存量密文失效
+    if s.secret_key and s.secret_key not in raw_keys:
+        raw_keys.append(s.secret_key)
+    fernets = [
+        Fernet(base64.urlsafe_b64encode(hashlib.sha256(k.encode("utf-8")).digest()))
+        for k in raw_keys
+    ]
+    return MultiFernet(fernets)
 
 
 # 加密敏感字段
@@ -330,7 +337,7 @@ async def _get_or_create_app_row(db: AsyncSession) -> AppSettings:
     row = (await db.execute(select(AppSettings).where(AppSettings.id == "default"))).scalar_one_or_none()
     if row:
         return row
-    row = AppSettings(id="default", config_json={"flat": _settings_to_dict()})
+    row = AppSettings(id="default", config_json={"flat": _encrypt_flat_config(_settings_to_dict())})
     db.add(row)
     await db.flush()
     return row
@@ -373,7 +380,7 @@ async def _ensure_bootstrapped_channels(db: AsyncSession) -> list[SystemModelCha
     logical_models, defaults = _bootstrap_logical_from_channels(channels)
     app_row = await _get_or_create_app_row(db)
     app_row.config_json = {
-        "flat": _settings_to_dict(),
+        "flat": _encrypt_flat_config(_settings_to_dict()),
         "logical_models": [model.model_dump() for model in logical_models],
         "default_models": default_models_to_dict(defaults),
     }
@@ -460,9 +467,17 @@ async def load_model_settings_cache(db: AsyncSession) -> None:
     }
     new_caps = {model.id: model.capability for model in logical_models}
     old_defaults = default_models_from_dict(config.get("default_models"))
-    flat_cfg = dict(config.get("flat") or {})
+    raw_flat = dict(config.get("flat") or {})
+    # 自动修复历史首次初始化误以明文落库的敏感配置字段
+    has_plaintext_secret = any(
+        isinstance(raw_flat.get(field), str)
+        and bool(raw_flat.get(field))
+        and not str(raw_flat.get(field)).startswith(ENCRYPTED_PREFIX)
+        for field in SECRET_FIELDS
+    )
+    flat_cfg = dict(raw_flat)
     flat_cfg.update({k: v for k, v in flat.items() if v is not None})
-    flat_changed = flat_cfg != dict(config.get("flat") or {})
+    flat_changed = flat_cfg != raw_flat or has_plaintext_secret
     if old_ids != new_ids or old_caps != new_caps or old_defaults != default_models or flat_changed:
         config["logical_models"] = [model.model_dump() for model in logical_models]
         config["default_models"] = default_models_to_dict(default_models)

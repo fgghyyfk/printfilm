@@ -92,7 +92,7 @@ async def read_notification(notification_id: int, db: DB, user: Actor):
     description='允许访客访问。返回已启用客服的名称、微信和服务时间；二维码需登录后通过媒体签名接口单独获取。',
     response_description='客服可用状态 available 及说明；不可用时包含 message。',
 )
-async def support(db: DB):
+async def support(db: DB, _user: Actor):
     """公开客服说明；二维码使用独立短时签名接口。"""
     item = await db.get(Support, 1)
     if not item or not item.enabled or not item.qr_asset_id:

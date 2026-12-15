@@ -73,7 +73,11 @@ function lt(zh: string, en: string): string {
 }
 
 function csvEscape(value: string | number | null | undefined) {
-  const s = String(value ?? '')
+  let s = String(value ?? '')
+  // 防 CSV 公式注入（CWE-1236）：以 = + - @ 或制表符/回车开头时前置单引号中和
+  if (/^\s*[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`
+  }
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`
   return s
 }

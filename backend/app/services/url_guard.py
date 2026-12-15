@@ -32,7 +32,7 @@ def _is_blocked_ip(raw: str) -> bool:
         return True
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
-    if isinstance(ip, ipaddress.IPv4Address) and ip in _FAKE_IP_NETWORK:
+    if isinstance(ip, ipaddress.IPv4Address) and ip in _FAKE_IP_NETWORK and not get_settings().is_production():
         return False
     return not ip.is_global or ip.is_multicast or ip.is_reserved
 

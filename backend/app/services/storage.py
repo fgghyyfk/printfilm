@@ -64,8 +64,43 @@ def project_dir(project_id: int) -> Path:
     return path
 
 
+def _drama_dir_token(project_id: int) -> str:
+    """漫剧项目独立目录随机段，与科普 Project(id) 彻底隔离且防止枚举。"""
+    secret = get_settings().secret_key.encode("utf-8")
+    return hmac.new(secret, f"drama-media:{project_id}".encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+
+def drama_project_dir(project_id: int) -> Path:
+    """漫剧项目媒体目录：新项目写入 drama/d{id}_{token}，兼容历史 drama/p{id}。"""
+    drama_root = GENERATED_ROOT / "drama"
+    path = drama_root / f"d{project_id}_{_drama_dir_token(project_id)}"
+    if not path.is_dir():
+        legacy = drama_root / f"p{project_id}"
+        if legacy.is_dir():
+            return legacy
+        existing = sorted(drama_root.glob(f"d{project_id}_*"))
+        if existing:
+            return existing[0]
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _user_dir_token(user_id: int) -> str:
+    secret = get_settings().secret_key.encode("utf-8")
+    return hmac.new(secret, f"user-media:{user_id}".encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+
 def user_dir(user_id: int) -> Path:
-    path = GENERATED_ROOT / "users" / f"u{user_id}"
+    """用户私有目录（如头像）：新目录带不可猜随机段，兼容历史 u{user_id} 目录。"""
+    users_root = GENERATED_ROOT / "users"
+    path = users_root / f"u{user_id}_{_user_dir_token(user_id)}"
+    if not path.is_dir():
+        legacy = users_root / f"u{user_id}"
+        if legacy.is_dir():
+            return legacy
+        existing = sorted(users_root.glob(f"u{user_id}_*"))
+        if existing:
+            return existing[0]
     path.mkdir(parents=True, exist_ok=True)
     return path
 

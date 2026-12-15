@@ -151,12 +151,17 @@ async def upload_skill_file(
     user: User = Depends(get_current_user),
 ) -> AgentSkillOut:
     # 上传 .md 文件
+    from app.services.upload_guard import read_upload_limited
+
     filename = (file.filename or "").lower()
     if filename and not filename.endswith((".md", ".markdown", ".txt")):
         raise HTTPException(status_code=400, detail="请上传 .md 文件")
-    raw = await file.read()
-    if len(raw) > 200 * 1024:
-        raise HTTPException(status_code=400, detail="文件不能超过 200KB")
+    raw = await read_upload_limited(
+        file,
+        max_bytes=200 * 1024,
+        empty_detail="技能文件不能为空",
+        too_large_detail="文件不能超过 200KB",
+    )
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:

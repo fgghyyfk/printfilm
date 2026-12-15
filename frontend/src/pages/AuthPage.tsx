@@ -1,5 +1,5 @@
 import { USER_UPDATED_EVENT } from '../lib/userEvents'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
@@ -39,7 +39,15 @@ export default function AuthPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
-  const resetToken = (params.get('token') || '').trim()
+  // 将一次性重置令牌存入组件内存态后立即从浏览器地址栏清除，防止泄露至历史记录与 Referer
+  const [resetToken] = useState(() => (params.get('token') || '').trim())
+
+  useEffect(() => {
+    if (!params.get('token')) return
+    const nextParams = new URLSearchParams(params)
+    nextParams.delete('token')
+    setSearchParams(nextParams, { replace: true })
+  }, [params, setSearchParams])
 
   // 切换模式并同步 URL（保留 next）
   function switchMode(next: AuthMode) {
@@ -54,7 +62,6 @@ export default function AuthPage() {
     if (next === 'forgot') nextParams.set('mode', 'forgot')
     else if (next === 'reset' && resetToken) {
       nextParams.set('mode', 'reset')
-      nextParams.set('token', resetToken)
     } else if (next === 'register') nextParams.set('mode', 'register')
     setSearchParams(nextParams, { replace: true })
   }

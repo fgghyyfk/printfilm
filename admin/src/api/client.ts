@@ -60,6 +60,23 @@ export async function loginAsAdmin(email: string, password: string): Promise<Adm
   return me;
 }
 
+// 退出管理后台前通知服务端递增 token_version 吊销管理员令牌
+export async function logoutAsAdmin(): Promise<void> {
+  const token = getToken();
+  if (token) {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        keepalive: true,
+      });
+    } catch {
+      // 网络失败仍立即清除本地会话
+    }
+  }
+  clearAuth();
+}
+
 // 保持既有导入路径兼容，新增接口类型按领域存放在 types/。
 export type * from "./types/common";
 export type * from "./types/analytics";

@@ -1,7 +1,10 @@
 # Admin API router aggregation
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from app.deps import get_current_admin
 
 from app.api.admin import (
+    audit_logs,
     dashboard,
     finance,
     drama_assets,
@@ -21,7 +24,8 @@ from app.api.admin import (
     works,
 )
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(get_current_admin)])
+router.include_router(audit_logs.router)
 router.include_router(dashboard.router)
 router.include_router(finance.router)
 router.include_router(queues.router)

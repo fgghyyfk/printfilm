@@ -18,13 +18,19 @@ RUN apt-get update \
        ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-COPY package.json ./
-RUN npm install --omit=dev
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
 COPY studio.html server.mjs ./
 COPY engine ./engine
 COPY bases ./bases
 COPY scripts ./scripts
+
+RUN groupadd --system appuser && useradd --system --gid appuser --create-home appuser \
+    && mkdir -p /renderer/.jobs /app/static/generated \
+    && chown -R appuser:appuser /renderer /app/static
+
+USER appuser
 
 EXPOSE 8196
 

@@ -84,22 +84,23 @@ def _demote_after_edit(project: Project, *, recheck_stage: bool = False) -> None
 @router.get(
     "/voices",
     summary="获取可选配音音色",
-    description="无需登录，返回科普短片可使用的配音音色目录。",
+    description="需要登录，返回科普短片可使用的配音音色目录。",
     response_description="可选音色列表",
 )
-async def get_voices() -> list[dict]:
+async def get_voices(_user: User = Depends(get_current_user)) -> list[dict]:
     return list_voices()
 
 
 @router.get(
     "/media-models",
     summary="获取可选图像和视频模型",
-    description="无需登录，返回前台可用的图像、视频模型及对应价格目录，供项目选择生成模型。",
+    description="需要登录，返回前台可用的图像、视频模型及对应价格目录，供项目选择生成模型。",
     response_description="媒体模型与价格目录",
 )
 async def get_media_models(
     scope: str = Query("", pattern=r"^(|tools)$", description="tools=图片生成页（附加已开启的 OpenAI 生图模型）"),
     db: AsyncSession = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> dict:
     """无需登录，返回前台可用的图像、视频模型及对应价格目录，供项目选择生成模型。"""
     from app.services.media_catalog import catalog_payload
@@ -447,7 +448,12 @@ async def download_projects_zip(
     if missing:
         raise HTTPException(status_code=404, detail=f"项目不存在: {missing[:5]}")
 
-    entries: list[tuple[str, bytes]] = []
+    # 限制批量打包总大小（500 MB）并使用磁盘临时文件流式返回，避免 50 个 MP4 全量读入内存导致 OOM
+    import tempfile
+
+    max_zip_source_bytes = 500 * 1024 * 1024
+    total_source_bytes = 0
+    entries: list[tuple[str, Path]] = []
     skipped: list[str] = []
     for pid in ids:
         p = by_id[pid]
@@ -464,7 +470,11 @@ async def download_projects_zip(
         if not path or not path.exists():
             skipped.append(f"#{pid}")
             continue
-        entries.append((_safe_zip_name(p.title, p.id), path.read_bytes()))
+        file_size = path.stat().st_size
+        if total_source_bytes + file_size > max_zip_source_bytes:
+            raise HTTPException(status_code=400, detail="所选成片总大小超过 500MB 上限，请分批下载")
+        total_source_bytes += file_size
+        entries.append((_safe_zip_name(p.title, p.id), path))
 
     if not entries:
         raise HTTPException(
@@ -472,10 +482,10 @@ async def download_projects_zip(
             detail="所选作品暂无成片可下载（需状态为已完成）",
         )
 
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    spooled = tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024)
+    with zipfile.ZipFile(spooled, "w", compression=zipfile.ZIP_STORED) as zf:
         used: set[str] = set()
-        for name, data in entries:
+        for name, file_path in entries:
             final_name = name
             n = 1
             while final_name in used:
@@ -483,17 +493,28 @@ async def download_projects_zip(
                 final_name = f"{stem}_{n}.mp4"
                 n += 1
             used.add(final_name)
-            zf.writestr(final_name, data)
+            zf.write(file_path, arcname=final_name)
         if skipped:
             zf.writestr(
                 "skipped.txt",
                 "以下项目未打包（未完成或缺少成片文件）：\n" + "\n".join(skipped),
             )
-    buf.seek(0)
+    spooled.seek(0)
+
+    def _iter_zip():
+        try:
+            while True:
+                chunk = spooled.read(256 * 1024)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            spooled.close()
+
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename = f"framecut_videos_{stamp}.zip"
     headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
-    return StreamingResponse(buf, media_type="application/zip", headers=headers)
+    return StreamingResponse(_iter_zip(), media_type="application/zip", headers=headers)
 
 
 @router.get(
@@ -656,28 +677,15 @@ async def upload_project_cover(
     }:
         raise HTTPException(status_code=409, detail="生成进行中，无法更换封面")
 
-    content_type = (file.content_type or "").lower()
-    allowed = {
-        "image/jpeg": ".jpg",
-        "image/jpg": ".jpg",
-        "image/png": ".png",
-        "image/webp": ".webp",
-        "image/gif": ".gif",
-    }
-    ext = allowed.get(content_type)
-    if not ext:
-        # Fallback from filename
-        suffix = Path(file.filename or "").suffix.lower()
-        if suffix in {".jpg", ".jpeg", ".png", ".webp", ".gif"}:
-            ext = ".jpg" if suffix == ".jpeg" else suffix
-        else:
-            raise HTTPException(status_code=400, detail="仅支持 JPG / PNG / WebP / GIF")
+    from app.services.upload_guard import detect_and_validate_image, read_upload_limited
 
-    raw = await file.read()
-    if not raw:
-        raise HTTPException(status_code=400, detail="空文件")
-    if len(raw) > 8 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="封面不能超过 8MB")
+    raw = await read_upload_limited(
+        file,
+        max_bytes=8 * 1024 * 1024,
+        empty_detail="空文件",
+        too_large_detail="封面不能超过 8MB",
+    )
+    ext = detect_and_validate_image(raw, allowed_formats={"JPEG", "PNG", "WEBP", "GIF"})
 
     dest = storage.project_dir(project_id) / f"cover{ext}"
     dest.write_bytes(raw)
@@ -1426,19 +1434,31 @@ async def upload_threejs_asset(
     user: User = Depends(get_current_user),
 ) -> dict:
     await _get_owned_project(db, project_id, user)
+    from app.services.upload_guard import (
+        detect_and_validate_image,
+        read_upload_limited,
+        validate_glb_or_blend_magic,
+    )
+
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in {".glb", ".png", ".webp", ".jpg", ".jpeg"}:
         raise HTTPException(status_code=400, detail="仅支持 .glb 模型或 PNG/WebP/JPG 图片")
-    raw = await file.read()
-    if not raw:
-        raise HTTPException(status_code=400, detail="上传文件为空")
     limit = 25 * 1024 * 1024 if suffix == ".glb" else 8 * 1024 * 1024
-    if len(raw) > limit:
-        raise HTTPException(status_code=400, detail="文件超出大小限制")
-    dest = storage.project_dir(project_id) / "threejs_assets" / f"{uuid4().hex[:12]}{suffix}"
+    raw = await read_upload_limited(
+        file,
+        max_bytes=limit,
+        empty_detail="上传文件为空",
+        too_large_detail="文件超出大小限制",
+    )
+    if suffix == ".glb":
+        validate_glb_or_blend_magic(raw, ".glb")
+        safe_ext = ".glb"
+    else:
+        safe_ext = detect_and_validate_image(raw, allowed_formats={"JPEG", "PNG", "WEBP"})
+    dest = storage.project_dir(project_id) / "threejs_assets" / f"{uuid4().hex[:12]}{safe_ext}"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(raw)
-    return {"url": storage.publish_local(dest), "ext": suffix}
+    return {"url": storage.publish_local(dest), "ext": safe_ext}
 
 
 @router.post(
@@ -1480,10 +1500,13 @@ async def publish_work(
     "/works",
     response_model=list[WorkOut],
     summary="获取公开作品列表",
-    description="无需登录，按作品编号倒序返回最近 50 个公开作品。",
+    description="需要登录，按作品编号倒序返回最近 50 个公开作品。",
     response_description="公开作品列表",
 )
-async def list_works(db: AsyncSession = Depends(get_db)) -> list[Work]:
+async def list_works(
+    db: AsyncSession = Depends(get_db),
+    _user: User = Depends(get_current_user),
+) -> list[Work]:
     result = await db.execute(
         select(Work).where(Work.visibility == "public").order_by(Work.id.desc()).limit(50)
     )

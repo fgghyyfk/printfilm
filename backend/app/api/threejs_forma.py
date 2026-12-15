@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,7 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models import User
 from app.services import storage
+from app.services.upload_guard import detect_and_validate_image, read_upload_limited
 from app.services.billing import record_llm_chat_line, run_billed_ephemeral
 from app.services.billing.http import http_exception_for_value_error
 from app.services.threejs_studio.forma_client import (
@@ -22,6 +23,10 @@ from app.services.threejs_studio.forma_client import (
     check_forma_health,
     eval_forma_code,
     generate_forma_model_from_prompt,
+)
+from app.services.threejs_studio.image3d_client import (
+    check_image3d_status,
+    generate_glb_from_image,
 )
 from app.services.threejs_studio.spec_lint import lint_threejs_spec
 
@@ -55,9 +60,14 @@ def _user_models_dir(user_id: int) -> Path:
     "/models/ai-status",
     summary="查询 Forma AI 参数化 3D 建模服务在线状态",
 )
-async def forma_ai_status() -> dict[str, Any]:
-    """返回隔离 Forma 无头 3D 建模微服务健康状态与版本。"""
-    return await check_forma_health()
+async def forma_ai_status(_user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """返回隔离 Forma 无头 3D 建模微服务健康状态（脱敏，不暴露内部地址）。"""
+    status = await check_forma_health()
+    return {
+        "available": bool(status.get("available")),
+        "workers": status.get("workers"),
+        "version": status.get("version"),
+    }
 
 
 @router.post(
@@ -83,7 +93,8 @@ async def generate_ai_glb_model(
         except FormaEvalError as exc:
             raise HTTPException(status_code=422, detail=f"模型脚本校验未通过：{exc}") from exc
         except RuntimeError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
+            logger.warning("Forma 建模服务不可用: %s", exc)
+            raise HTTPException(status_code=503, detail="3D 建模服务暂时不可用，请稍后重试") from exc
 
         png_bytes = b""
         svg_bytes = b""
@@ -123,7 +134,8 @@ async def generate_ai_glb_model(
         except ValueError as exc:
             raise http_exception_for_value_error(exc) from exc
         except RuntimeError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
+            logger.warning("Forma AI 造模不可用: %s", exc)
+            raise HTTPException(status_code=503, detail="3D 建模服务暂时不可用，请稍后重试") from exc
 
     udir = _user_models_dir(user.id)
     uid = uuid4().hex[:8]
@@ -167,8 +179,83 @@ async def generate_ai_glb_model(
 @router.post(
     "/lint",
     summary="3D 分镜剧本确定性静态体检与一键修复（零成本）",
-    description="无需扣费，毫秒级检测标题防遮挡、旁白语速与时长对齐、KPI 拥挤度、主题一致性与底座结构完整度，并返回一键修复后的剧本。",
+    description="需要登录；无需扣费，毫秒级检测标题防遮挡、旁白语速与时长对齐、KPI 拥挤度、主题一致性与底座结构完整度，并返回一键修复后的剧本。",
 )
-async def lint_spec(body: SpecLintRequest) -> dict[str, Any]:
+async def lint_spec(
+    body: SpecLintRequest,
+    _user: User = Depends(get_current_user),
+) -> dict[str, Any]:
     """执行确定性 3D 剧本静态 Lint 并返回修复建议。"""
     return lint_threejs_spec(body.spec)
+
+
+@router.get(
+    "/models/image3d-status",
+    summary="查询图生 3D（Image-to-3D）服务状态",
+    description="需要登录；返回当前可用的图生 3D 引擎在线状态（不暴露内部地址与凭据信息）。",
+)
+async def image3d_status(_user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """检测图生 3D 引擎是否在线或已配置凭据。"""
+    status = await check_image3d_status()
+    return {
+        "available": bool(status.get("available")),
+        "provider": status.get("provider") or "",
+        "providers": status.get("providers") or [],
+    }
+
+
+@router.post(
+    "/models/image-to-3d",
+    summary="参考图一键生成 Q 版 3D 角色模型（.glb）",
+    description="需要登录；上传单张角色参考图（PNG/JPG/WebP，最大 15 MB），调用图生 3D 服务生成带贴图 .glb，自动保存到个人 3D 模型库。",
+)
+async def generate_glb_from_reference_image(
+    image: UploadFile = File(..., description="角色参考图（建议纯色背景正面/微侧全身图）"),
+    name: str = Form(default="", description="角色名称（如：橘子兽主角）"),
+    style: str = Form(default="chibi_clay", description="风格提示：chibi_clay | anime | realistic"),
+    with_texture: bool = Form(default=True, description="是否生成 PBR 彩色贴图"),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """上传单张角色参考图并调用图生 3D 引擎落盘为 `.glb`。"""
+    raw = await read_upload_limited(
+        image,
+        max_bytes=15 * 1024 * 1024,
+        empty_detail="参考图为空",
+        too_large_detail="参考图大小不能超过 15MB",
+    )
+    ref_ext = detect_and_validate_image(raw, allowed_formats={"JPEG", "PNG", "WEBP"})
+    ctype = {".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg"}[ref_ext]
+
+    try:
+        glb_bytes, meta = await generate_glb_from_image(
+            raw,
+            filename=image.filename or f"character{ref_ext}",
+            content_type=ctype,
+            style=style.strip() or "chibi_clay",
+            with_texture=bool(with_texture),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        logger.warning("Image-to-3D 服务不可用: %s", exc)
+        raise HTTPException(status_code=503, detail="图生 3D 服务暂时不可用，请稍后重试") from exc
+
+    udir = _user_models_dir(user.id)
+    uid = uuid4().hex[:8]
+    display_name = (name.strip() or Path(image.filename or "3D角色").stem or "3D角色")[:32]
+    ascii_tag = "".join(ch for ch in display_name if ch.isascii() and (ch.isalnum() or ch in ("-", "_")))[:20] or "img3d"
+    stem = f"{uid}_{ascii_tag}"
+
+    (udir / f"{stem}.glb").write_bytes(glb_bytes)
+    (udir / f"{stem}_ref{ref_ext}").write_bytes(raw)
+    base_url = f"/static/generated/threejs_models/u{int(user.id)}"
+
+    return {
+        "id": stem,
+        "name": display_name,
+        "url": f"{base_url}/{stem}.glb",
+        "reference_url": f"{base_url}/{stem}_ref{ref_ext}",
+        "size": len(glb_bytes),
+        "provider": meta.get("provider") or "",
+        "elapsed_sec": meta.get("elapsed_sec") or 0.0,
+    }

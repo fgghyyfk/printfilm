@@ -20,6 +20,7 @@ const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 const GenerationPage = lazy(() => import('./pages/GenerationPage'))
 const GenerationTasksPage = lazy(() => import('./pages/GenerationTasksPage'))
 const HelpPage = lazy(() => import('./pages/HelpPage'))
+const CliStudioPage = lazy(() => import('./pages/CliStudioPage'))
 const PrivacyPage = lazy(() => import('./pages/LegalDocPage').then((mod) => ({ default: mod.PrivacyPage })))
 const TermsPage = lazy(() => import('./pages/LegalDocPage').then((mod) => ({ default: mod.TermsPage })))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
@@ -83,59 +84,60 @@ function AppRoutes() {
     <>
       <Suspense fallback={<PageFallback />}>
       <Routes>
-        <Route path="/marketplace/*" element={<Suspense fallback={<p>正在加载作品与招募…</p>}><Marketplace /></Suspense>} />
-        <Route path="/" element={<HomePage />} />
         <Route path="/auth" element={<AuthPage />} />
-        <Route path="/templates" element={<TemplatesPage />} />
-        <Route path="/tools/video" element={<RequireAuth><GenerationPage kind="video" /></RequireAuth>} />
-        <Route path="/tools/image" element={<RequireAuth><GenerationPage kind="image" /></RequireAuth>} />
-        <Route path="/daihuo" element={<RequireAuth><DaihuoPage /></RequireAuth>} />
-        <Route path="/ecom" element={<RequireAuth><EcomStudioPage /></RequireAuth>} />
-        <Route path="/ecom/workbench" element={<EcomHubPage />} />
-        <Route path="/ecom/video" element={<EcomVideoPage />} />
-        <Route path="/ecom/refine" element={<RefinePage />} />
-        <Route path="/ecom/sku" element={<SkuPage />} />
-        <Route path="/ecom/translate" element={<TranslatePage />} />
-        <Route path="/ecom/style" element={<StylePage />} />
-        <Route path="/ecom/buyer-show" element={<BuyerShowPage />} />
-        <Route path="/tools/ecom-set" element={<ToDaihuo />} />
-        <Route path="/tools/ecomset" element={<ToDaihuo />} />
-        <Route path="/tools/audio" element={<RequireAuth><GenerationPage kind="audio" /></RequireAuth>} />
-        <Route path="/tasks" element={<RequireAuth><GenerationTasksPage /></RequireAuth>} />
-        <Route path="/assets" element={<AssetLibraryPage />} />
         <Route path="/help" element={<HelpPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/contact" element={<ContactPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/marketplace/*" element={<RequireAuth><Suspense fallback={<p>正在加载作品与招募…</p>}><Marketplace /></Suspense></RequireAuth>} />
+        <Route path="/" element={<RequireAuth><HomePage /></RequireAuth>} />
+        <Route path="/templates" element={<RequireAuth><TemplatesPage /></RequireAuth>} />
+        <Route path="/tools/video" element={<RequireAuth><GenerationPage kind="video" /></RequireAuth>} />
+        <Route path="/tools/image" element={<RequireAuth><GenerationPage kind="image" /></RequireAuth>} />
+        <Route path="/daihuo" element={<RequireAuth><DaihuoPage /></RequireAuth>} />
+        <Route path="/ecom" element={<RequireAuth><EcomStudioPage /></RequireAuth>} />
+        <Route path="/ecom/workbench" element={<RequireAuth><EcomHubPage /></RequireAuth>} />
+        <Route path="/ecom/video" element={<RequireAuth><EcomVideoPage /></RequireAuth>} />
+        <Route path="/ecom/refine" element={<RequireAuth><RefinePage /></RequireAuth>} />
+        <Route path="/ecom/sku" element={<RequireAuth><SkuPage /></RequireAuth>} />
+        <Route path="/ecom/translate" element={<RequireAuth><TranslatePage /></RequireAuth>} />
+        <Route path="/ecom/style" element={<RequireAuth><StylePage /></RequireAuth>} />
+        <Route path="/ecom/buyer-show" element={<RequireAuth><BuyerShowPage /></RequireAuth>} />
+        <Route path="/tools/ecom-set" element={<RequireAuth><ToDaihuo /></RequireAuth>} />
+        <Route path="/tools/ecomset" element={<RequireAuth><ToDaihuo /></RequireAuth>} />
+        <Route path="/tools/audio" element={<RequireAuth><GenerationPage kind="audio" /></RequireAuth>} />
+        <Route path="/tasks" element={<RequireAuth><GenerationTasksPage /></RequireAuth>} />
+        <Route path="/assets" element={<RequireAuth><AssetLibraryPage /></RequireAuth>} />
+        <Route path="/cli" element={<RequireAuth><CliStudioPage /></RequireAuth>} />
+        <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
         <Route path="/teams" element={<RequireAuth><TeamPage /></RequireAuth>} />
-        <Route path="/teams/join" element={<TeamInvitationPage />} />
-        <Route path="/team-invitations" element={<TeamInvitationPage />} />
+        <Route path="/teams/join" element={<RequireAuth><TeamInvitationPage /></RequireAuth>} />
+        <Route path="/team-invitations" element={<RequireAuth><TeamInvitationPage /></RequireAuth>} />
         <Route path="/teams/:teamId" element={<RequireAuth><TeamPage /></RequireAuth>} />
-        <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/math-showcase" element={<MathShowcasePage />} />
-        <Route path="/showcase" element={<MathShowcasePage />} />
-        <Route path="/history" element={<HistoryPage />} />
-        <Route path="/studio/new" element={<CreateProjectPage />} />
-        <Route path="/studio/threejs" element={<ThreejsStudioPage />} />
-        <Route path="/studio/sessions/:sessionId" element={<CreationSessionEditorBridge />} />
-        <Route path="/studio/:id/style" element={<StyleConfigPage />} />
-        <Route path="/studio/:id/editor" element={<EditorPage />} />
-        <Route path="/studio/:id" element={<StoryboardPage />} />
-        <Route path="/studio" element={<StudioPage />} />
+        <Route path="/pricing" element={<RequireAuth><PricingPage /></RequireAuth>} />
+        <Route path="/math-showcase" element={<RequireAuth><MathShowcasePage /></RequireAuth>} />
+        <Route path="/showcase" element={<RequireAuth><MathShowcasePage /></RequireAuth>} />
+        <Route path="/history" element={<RequireAuth><HistoryPage /></RequireAuth>} />
+        <Route path="/studio/new" element={<RequireAuth><CreateProjectPage /></RequireAuth>} />
+        <Route path="/studio/threejs" element={<RequireAuth><ThreejsStudioPage /></RequireAuth>} />
+        <Route path="/studio/sessions/:sessionId" element={<RequireAuth><CreationSessionEditorBridge /></RequireAuth>} />
+        <Route path="/studio/:id/style" element={<RequireAuth><StyleConfigPage /></RequireAuth>} />
+        <Route path="/studio/:id/editor" element={<RequireAuth><EditorPage /></RequireAuth>} />
+        <Route path="/studio/:id" element={<RequireAuth><StoryboardPage /></RequireAuth>} />
+        <Route path="/studio" element={<RequireAuth><StudioPage /></RequireAuth>} />
         {/* Agent home (mirrors novel agent entry) */}
-        <Route path="/drama" element={<DramaListPage />} />
-        <Route path="/canvas" element={<CanvasListPage />} />
-        <Route path="/drama/dramas" element={<DramaListPage />} />
-        <Route path="/drama/assets" element={<AssetLibraryPage />} />
-        <Route path="/drama/projects/:projectId" element={<ProjectWorkspacePage />} />
-        <Route path="/drama/projects/:projectId/episodes" element={<EpisodesPage />} />
-        <Route path="/drama/projects/:projectId/episodes/:episodeId" element={<EpisodeEditPage />} />
+        <Route path="/drama" element={<RequireAuth><DramaListPage /></RequireAuth>} />
+        <Route path="/canvas" element={<RequireAuth><CanvasListPage /></RequireAuth>} />
+        <Route path="/drama/dramas" element={<RequireAuth><DramaListPage /></RequireAuth>} />
+        <Route path="/drama/assets" element={<RequireAuth><AssetLibraryPage /></RequireAuth>} />
+        <Route path="/drama/projects/:projectId" element={<RequireAuth><ProjectWorkspacePage /></RequireAuth>} />
+        <Route path="/drama/projects/:projectId/episodes" element={<RequireAuth><EpisodesPage /></RequireAuth>} />
+        <Route path="/drama/projects/:projectId/episodes/:episodeId" element={<RequireAuth><EpisodeEditPage /></RequireAuth>} />
         <Route
           path="/drama/projects/:projectId/episodes/:episodeId/canvas"
-          element={<EpisodeStoryboardPage />}
+          element={<RequireAuth><EpisodeStoryboardPage /></RequireAuth>}
         />
-        <Route path="/drama/projects/:projectId/canvas" element={<CanvasPage />} />
+        <Route path="/drama/projects/:projectId/canvas" element={<RequireAuth><CanvasPage /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>

@@ -65,7 +65,9 @@ async def list_reference_assets(
     if kind:
         filters.append(media_kind == kind)
     if q.strip():
-        filters.append(DramaAsset.name.ilike(f"%{q.strip()}%"))
+        from app.services.sql_safe import escape_like
+
+        filters.append(DramaAsset.name.ilike(f"%{escape_like(q.strip())}%", escape="\\"))
     query = select(DramaAsset, media_kind).join(DramaProject, DramaProject.id == DramaAsset.project_id).where(*filters)
     total = await db.scalar(select(func.count()).select_from(query.subquery()))
     rows = (await db.execute(query.order_by(DramaAsset.updated_at.desc(), DramaAsset.id.desc())

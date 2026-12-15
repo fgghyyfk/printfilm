@@ -2,12 +2,12 @@
 import asyncio
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.deps import get_current_admin, get_current_user, security, _user_from_bearer
+from app.deps import get_current_admin, get_current_user, get_optional_user
 from app.models import User
 from .config import is_marketplace_enabled
 from . import storage
@@ -28,9 +28,9 @@ async def storage_ready() -> None:
     await asyncio.to_thread(storage.bucket)
 
 
-async def optional_user(db: DB, creds: Annotated[HTTPAuthorizationCredentials | None, Depends(security)]) -> User | None:
-    """公开详情允许访客，私密访问仍要求有效用户。"""
-    return await _user_from_bearer(db, creds.credentials) if creds else None
+async def optional_user(user: Annotated[User | None, Depends(get_optional_user)]) -> User | None:
+    """复用主站 get_optional_user，确保 API Key 经过完整 request_path 权限范围校验。"""
+    return user
 
 
 Visitor = Annotated[User | None, Depends(optional_user)]

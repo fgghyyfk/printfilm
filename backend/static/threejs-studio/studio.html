@@ -157,6 +157,32 @@
     #hud-root.theme-light .cap-hl { color: #ffffff; }
     #hud-root.theme-light .spec-bar { opacity: 0.75; }
 
+    /* ---------- 剧场纯净模式（办公室小故事等情景短剧：极简留白、隐藏多余装饰文字与频谱） ---------- */
+    #hud-root.story-clean .hud-top { padding: 18px 26px 0; gap: 4px; }
+    #hud-root.story-clean .hud-step-pill,
+    #hud-root.story-clean .hud-subtitle,
+    #hud-root.story-clean .hud-progress-track,
+    #hud-root.story-clean .hud-spectrum { display: none !important; }
+    #hud-root.story-clean .hud-series-pill {
+      padding: 4px 12px; font-size: 13px; background: rgba(15, 23, 42, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.22); color: #e2e8f0;
+    }
+    #hud-root.story-clean .hud-title {
+      font-size: 22px; font-weight: 800; color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+    }
+    #hud-root.story-clean .hud-bottom { padding: 0 32px 26px; gap: 0; }
+    #hud-root.story-clean .hud-caption {
+      max-width: 80%; padding: 10px 22px; border-radius: 14px;
+      background: rgba(10, 18, 32, 0.78); border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 22px; font-weight: 700; line-height: 1.4;
+    }
+    #hud-root.story-clean .float-bubble {
+      padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 800;
+      background: rgba(255, 255, 255, 0.96); color: #0f172a;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+    }
+
     /* ---------- 预览交互模式：3D 悬浮提示、自由视角复位胶囊与 HUD 可点选高亮 ---------- */
     .interact-tooltip {
       position: fixed;
@@ -232,6 +258,7 @@
     import { createCartoonClassroomBase } from './bases/cartoon_classroom.js';
     import { createCartoonTownBase } from './bases/cartoon_town.js';
     import { createCartoonVersusBase } from './bases/cartoon_versus.js';
+    import { createCartoonOfficeBase } from './bases/cartoon_office.js';
     import { createMathTenframeBase } from './bases/math_tenframe.js';
     import { createMathArrayGridBase } from './bases/math_array_grid.js';
     import { createMathBarModelBase } from './bases/math_bar_model.js';
@@ -271,6 +298,7 @@
       cartoon_classroom: createCartoonClassroomBase,
       cartoon_town: createCartoonTownBase,
       cartoon_versus: createCartoonVersusBase,
+      cartoon_office: createCartoonOfficeBase,
       math_tenframe: createMathTenframeBase,
       math_array_grid: createMathArrayGridBase,
       math_bar_model: createMathBarModelBase,
@@ -353,8 +381,19 @@
       rafId = requestAnimationFrame(tick);
     }
 
+    function safeSameOriginPath(rawUrl) {
+      const s = String(rawUrl || '').trim();
+      if (!s) return '';
+      // 仅允许同源相对路径，禁止外站 URL、协议相对 URL 与路径穿越
+      if (!s.startsWith('/') || s.startsWith('//') || s.includes('..') || /[\s<>"'`\\]/.test(s)) {
+        throw new Error('Disallowed resource URL');
+      }
+      return s;
+    }
+
     // Listen for live hot-reload & interactive editing messages from PRINTFILM Studio editor iframe host
     window.addEventListener('message', async (event) => {
+      if (event.origin !== window.location.origin) return;
       const msg = event.data;
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'STUDIO_LOAD_SPEC' && msg.spec) {
@@ -413,17 +452,19 @@
 
     async function boot() {
       if (specUrl) {
-        const specRes = await fetch(specUrl);
-        if (!specRes.ok) throw new Error(`Failed to load spec: ${specUrl}`);
+        const safeSpecUrl = safeSameOriginPath(specUrl);
+        const specRes = await fetch(safeSpecUrl);
+        if (!specRes.ok) throw new Error(`Failed to load spec: ${safeSpecUrl}`);
         const spec = await specRes.json();
         let audioFeatures = null;
         if (featuresUrl) {
-          const afRes = await fetch(featuresUrl);
+          const safeFeatUrl = safeSameOriginPath(featuresUrl);
+          const afRes = await fetch(safeFeatUrl);
           if (afRes.ok) audioFeatures = await afRes.json();
         }
         await loadSpecObject(spec, audioFeatures);
       } else if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'STUDIO_HOST_MOUNTED' }, '*');
+        window.parent.postMessage({ type: 'STUDIO_HOST_MOUNTED' }, window.location.origin);
       }
       if (previewMode) rafId = requestAnimationFrame(tick);
     }

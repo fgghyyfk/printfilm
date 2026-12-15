@@ -269,9 +269,9 @@ export function WorksPage() {
                 ]}
               />
             </AdminDetailSection>
-            {detail.video_url ? (
+            {detail.video_url && /^(https?:\/\/|\/)/.test(detail.video_url) ? (
               <Button size="sm" variant="outline" asChild>
-                <a href={detail.video_url} target="_blank" rel="noreferrer">
+                <a href={detail.video_url} target="_blank" rel="noopener noreferrer">
                   新窗口打开视频
                 </a>
               </Button>

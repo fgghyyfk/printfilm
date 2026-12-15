@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Calculator, ChevronRight, CircleHelp, Clapperboard, CreditCard, House, Mic,
-  Menu, Plus, ShoppingBag, Store,
+  Menu, Plus, ShoppingBag, Store, Terminal,
   Video, Workflow, X,
 } from 'lucide-react'
 import { api } from '../../api'
@@ -33,6 +33,7 @@ const NAV_ICONS = {
   kepu: Video,
   image: ShoppingBag,
   math: Calculator,
+  cli: Terminal,
   pricing: CreditCard,
 }
 
@@ -162,14 +163,15 @@ export default function SiteNav({ active }: Props) {
     setAccountOpen(false)
   }
 
-  /** 沿用账户页的退出流程，同步所有会话订阅者。 */
-  function logout() {
-    localStorage.removeItem('token')
+  /** 沿用账户页的退出流程，先通知服务端吊销旧令牌，再同步所有会话订阅者。 */
+  async function logout() {
+    const { logoutSession } = await import('../../api/client')
+    await logoutSession()
     setUser(null)
     setAccountOpen(false)
     selectTeam(null)
     window.dispatchEvent(new Event(USER_UPDATED_EVENT))
-    nav('/')
+    nav('/auth')
   }
 
   /** 顶栏使用文字导航，展开菜单补充图标；所有入口沿用同一份路由配置。 */

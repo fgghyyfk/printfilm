@@ -48,6 +48,9 @@ async def stripe_webhook(request: Request, db: AsyncSession = Depends(get_db)) -
     if order is None:
         logger.warning("stripe webhook unknown order %s", out_trade_no)
         return PlainTextResponse("order not found", status_code=404)
+    if (order.provider or "") != "stripe":
+        logger.warning("stripe webhook provider mismatch order=%s provider=%s", out_trade_no, order.provider)
+        return PlainTextResponse("provider mismatch", status_code=400)
     if order.status == "paid":
         return PlainTextResponse("ok")
     if not stripe_pay.session_paid_matches(sess, int(order.amount_fen)):

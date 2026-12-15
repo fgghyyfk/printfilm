@@ -77,11 +77,12 @@ function AccountSettings() {
     setParams(sp, { replace: true })
   }
 
-  /** 退出后同步所有会话订阅者并回到首页。 */
-  function logout() {
-    localStorage.removeItem('token')
+  /** 退出前调用服务端登出吊销旧令牌，随后清理本地态并跳转登录页。 */
+  async function logout() {
+    const { logoutSession } = await import('../api/client')
+    await logoutSession()
     window.dispatchEvent(new Event(USER_UPDATED_EVENT))
-    nav('/')
+    nav('/auth')
   }
 
   return (

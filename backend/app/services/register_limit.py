@@ -14,17 +14,54 @@ GRANT_DAY_LIMIT = 2  # 同一 IP 每天最多领取赠金的账号数
 _memory: dict[str, tuple[int, float]] = {}
 
 
+_DEFAULT_TRUSTED_PROXY_NETS = (
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+)
+
+
+def _is_trusted_proxy(peer_host: str) -> bool:
+    """判定直连对端是否为受信反向代理（显式配置的 CIDR 或标准 RFC1918/回环网段）。"""
+    if not peer_host:
+        return False
+    try:
+        peer_ip = ipaddress.ip_address(peer_host.strip())
+    except ValueError:
+        return False
+    from app.config import get_settings
+
+    raw_trusted = (get_settings().trusted_proxy_ips or "").strip()
+    if raw_trusted:
+        for item in raw_trusted.split(","):
+            item = item.strip()
+            if not item:
+                continue
+            try:
+                if peer_ip in ipaddress.ip_network(item, strict=False):
+                    return True
+            except ValueError:
+                continue
+        return False
+    return any(peer_ip in net for net in _DEFAULT_TRUSTED_PROXY_NETS)
+
+
 def client_ip(request: Request | None) -> str:
-    """取真实客户端 IP：X-Forwarded-For 从右往左第一个公网地址（左侧可被客户端伪造）。"""
+    """取真实客户端 IP：仅当直连对端为受信反代时解析 X-Forwarded-For（从右往左第一个公网地址）。"""
     if request is None:
         return ""
+    peer = (request.client.host if request.client else "").strip()
+    if peer and not _is_trusted_proxy(peer):
+        return peer
     for raw in reversed((request.headers.get("x-forwarded-for") or "").split(",")):
         try:
             if ipaddress.ip_address(raw.strip()).is_global:
                 return raw.strip()
         except ValueError:
             continue
-    return (request.headers.get("x-real-ip") or "").strip() or (request.client.host if request.client else "")
+    return (request.headers.get("x-real-ip") or "").strip() or peer
 
 
 def _memory_hit(key: str, ttl: int) -> int:

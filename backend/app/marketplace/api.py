@@ -37,7 +37,7 @@ async def _ensure_work_idle(db, work_id: int) -> None:
     description='返回市场当前可使用的分类名称及配置版本，允许访客访问。',
     response_description='分类名称列表 names 与配置版本 version。',
 )
-async def get_categories(db: DB):
+async def get_categories(db: DB, _user: Actor):
     from .categories import category_config
     return await category_config(db)
 
@@ -65,7 +65,7 @@ async def catalog_item(db, kind: str, item_id: int) -> dict:
     description='合并单视频与短剧系列后筛选、排序并分页；仅展示满足公开条件的内容。q 搜索标题，category 按分类筛选，价格单位为人民币分；sort 支持 latest、price_asc、price_desc。',
     response_description='作品卡片 items 与分页信息 meta，kind 区分 work 和 series。',
 )
-async def works(db: DB, q: str = Query("", max_length=100), category: str = Query("", max_length=60),
+async def works(db: DB, _user: Actor, q: str = Query("", max_length=100), category: str = Query("", max_length=60),
                 min_price: int | None = Query(None, ge=0), max_price: int | None = Query(None, ge=0),
                 sort: str = "latest", page_number: int = Query(1, alias="page", ge=1), page_size: int = Query(20, ge=1, le=100)):
     """单视频和短剧共用作品广场，筛选后再分页。"""
@@ -79,8 +79,9 @@ async def works(db: DB, q: str = Query("", max_length=100), category: str = Quer
     series_query = select(Series.id.label("item_id"), literal("series").label("kind"), Series.created_at.label("sort_at"),
                           Series.copyright_price_fen.label("price")).where(*public_series_filters())
     if q:
-        work_query = work_query.where(Work.title.ilike(f"%{q}%"))
-        series_query = series_query.where(Series.title.ilike(f"%{q}%"))
+        esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        work_query = work_query.where(Work.title.ilike(f"%{esc}%", escape="\\"))
+        series_query = series_query.where(Series.title.ilike(f"%{esc}%", escape="\\"))
     if category:
         work_query = work_query.where(Work.category == category)
         series_query = series_query.where(Series.category == category)
@@ -105,7 +106,7 @@ async def works(db: DB, q: str = Query("", max_length=100), category: str = Quer
     description='访客仅可读取已公开作品；作者和管理员可读取未删除的草稿及审核状态。不存在、已删除或无权查看时返回 404。',
     response_description='作品详情；有管理权限时包含草稿和审核信息。',
 )
-async def work_detail(work_id: int, db: DB, user: Visitor):
+async def work_detail(work_id: int, db: DB, user: Actor):
     """作者和管理员可看草稿，公众仅可看满足全部条件的作品。"""
     item = await db.get(Work, work_id)
     private = bool(item and user and not item.deleted_at and (item.owner_id == user.id or user.role == "admin"))
@@ -538,13 +539,14 @@ async def get_case(rights_id: int, db: DB, user: Actor):
     description='仅展示审核通过且仍开放的需求。支持标题、分类和预算范围筛选，预算单位为人民币分；sort 支持 latest 和 deadline。',
     response_description='招募需求 items 与分页信息 meta。',
 )
-async def recruits(db: DB, q: str = Query("", max_length=100), category: str = Query("", max_length=60),
+async def recruits(db: DB, _user: Actor, q: str = Query("", max_length=100), category: str = Query("", max_length=60),
                    min_budget: int | None = Query(None, ge=0), max_budget: int | None = Query(None, ge=0),
                    sort: str = "latest", page_number: int = Query(1, alias="page", ge=1), page_size: int = Query(20, ge=1, le=100)):
     """只展示审核通过且仍开放的需求。"""
     query = select(Recruit).where(*public_recruit_filters())
     if q:
-        query = query.where(Recruit.title.ilike(f"%{q}%"))
+        esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.where(Recruit.title.ilike(f"%{esc}%", escape="\\"))
     if category:
         query = query.where(Recruit.category == category)
     if min_budget is not None:
@@ -563,7 +565,7 @@ async def recruits(db: DB, q: str = Query("", max_length=100), category: str = Q
     description='访客可读取公开需求；需求发布者、管理员及历史投稿人可按权限读取相关非公开需求。返回是否为发布者、是否开放及可联系状态；当前投稿入口已停用。',
     response_description='需求详情与 is_owner、is_open、can_submit、can_contact 状态。',
 )
-async def recruit_detail(post_id: int, db: DB, user: Visitor):
+async def recruit_detail(post_id: int, db: DB, user: Actor):
     """相关投稿人可看已关闭需求，但不能借此看他人的投稿。"""
     item = await db.get(Recruit, post_id)
     private = bool(item and user and (user.id == item.owner_id or user.role == "admin"))

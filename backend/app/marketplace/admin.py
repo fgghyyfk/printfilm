@@ -467,6 +467,14 @@ async def block(kind: str, record_id: int, body: BlockInput, db: DB, user: Admin
     if isinstance(item, Work):
         item.listed = False
         item.version += 1
+        if body.blocked:
+            pubs = (await db.execute(select(Publication).where(
+                Publication.content_type == "work",
+                Publication.content_id == item.id,
+                Publication.listed.is_(True),
+            ))).scalars().all()
+            for pub in pubs:
+                pub.listed = False
     if isinstance(item, (Work, Recruit, Rights)):
         item.reason = body.reason
     event(db, user.id, kind, item.id, "blocked" if body.blocked else "unblocked", body.reason)

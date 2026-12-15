@@ -116,8 +116,9 @@ function startAssetServer({ rootDir, jobFiles, staticRoot, portPref = 0 }) {
 
       if (staticRoot && urlPath.startsWith('/static/')) {
         const relStatic = urlPath.slice('/static/'.length).replace(/^\/+/, '');
-        const absStatic = path.resolve(staticRoot, relStatic);
-        if (!absStatic.startsWith(path.resolve(staticRoot)) || !fs.existsSync(absStatic) || fs.statSync(absStatic).isDirectory()) {
+        const resolvedStaticRoot = path.resolve(staticRoot);
+        const absStatic = path.resolve(resolvedStaticRoot, relStatic);
+        if ((absStatic !== resolvedStaticRoot && !absStatic.startsWith(resolvedStaticRoot + path.sep)) || !fs.existsSync(absStatic) || fs.statSync(absStatic).isDirectory()) {
           res.writeHead(404);
           res.end('Not found');
           return;
@@ -129,8 +130,9 @@ function startAssetServer({ rootDir, jobFiles, staticRoot, portPref = 0 }) {
       }
 
       const rel = urlPath === '/' ? 'studio.html' : urlPath.replace(/^\/+/, '');
-      const filePath = path.resolve(rootDir, rel);
-      if (!filePath.startsWith(rootDir) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      const resolvedRoot = path.resolve(rootDir);
+      const filePath = path.resolve(resolvedRoot, rel);
+      if ((filePath !== resolvedRoot && !filePath.startsWith(resolvedRoot + path.sep)) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
         res.writeHead(404);
         res.end('Not found');
         return;
@@ -202,6 +204,17 @@ async function main() {
   try {
     const page = await browser.newPage();
     await page.setViewport({ width, height, deviceScaleFactor: 1 });
+    // 严格拦截无头浏览器网络出站请求：仅放行当前本地临时端口与 data/blob，阻断 SSRF / 内网探测
+    const allowedPrefix = `http://127.0.0.1:${port}/`;
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+      const reqUrl = req.url();
+      if (reqUrl.startsWith(allowedPrefix) || reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) {
+        req.continue();
+      } else {
+        req.abort('blockedbyclient');
+      }
+    });
     page.on('pageerror', (err) => console.error('PAGE ERROR:', err));
     page.on('console', (msg) => {
       if (msg.type() === 'error') console.error('CONSOLE ERROR:', msg.text());

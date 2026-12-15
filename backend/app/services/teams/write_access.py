@@ -86,11 +86,14 @@ async def enforce_drama_write(request: Request, db: AsyncSession = Depends(get_d
     if request.url.path.endswith(("/cancel_generate", "/cancel_video_jobs")):
         return
     values = dict(request.query_params)
-    if "application/json" in request.headers.get("content-type", ""):
+    content_type = request.headers.get("content-type", "").lower()
+    if "application/json" in content_type or not content_type:
         try:
-            body = await request.json()
-            if isinstance(body, dict):
-                values.update(body)
+            raw_body = await request.body()
+            if raw_body:
+                body = await request.json()
+                if isinstance(body, dict):
+                    values.update(body)
         except ValueError:
             return  # 请求模型将提供标准 JSON 校验错误。
     try:

@@ -136,7 +136,7 @@ async def _signed_hls_manifest(publication: Publication) -> str:
     description='允许访客访问。按发布版本 ID 倒序分页，列出已审核通过、已上架且播放文件已打包的平台解锁发布记录。',
     response_description='发布版本 items 与分页信息 meta，价格金额单位为人民币分。',
 )
-async def platform_feed(db: DB, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)):
+async def platform_feed(db: DB, _user: Actor, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)):
     filters = (
         Publication.audit_status == "approved",
         Publication.listed.is_(True),
@@ -156,7 +156,7 @@ async def platform_feed(db: DB, page: int = Query(1, ge=1), page_size: int = Que
     description='允许访客访问。读取分集当前可售发布版本；登录时同时判断当前用户是否已拥有该版本权益。未公开或不满足可售条件时返回 404。',
     response_description='发布版本详情、entitled 购买权益状态及 playback_ready 播放就绪状态。',
 )
-async def platform_episode(episode_id: int, db: DB, user: Visitor):
+async def platform_episode(episode_id: int, db: DB, user: Actor):
     episode = await db.get(SeriesEpisode, episode_id)
     if not episode:
         fail("分集不存在", 404)
@@ -177,7 +177,7 @@ async def platform_episode(episode_id: int, db: DB, user: Visitor):
     description='允许访客访问。读取单视频当前可售发布版本；登录时同时判断当前用户是否已拥有该版本权益。未公开或不满足可售条件时返回 404。',
     response_description='发布版本详情、entitled 购买权益状态及 playback_ready 播放就绪状态。',
 )
-async def platform_work(work_id: int, db: DB, user: Visitor):
+async def platform_work(work_id: int, db: DB, user: Actor):
     """单视频平台投放详情；与剧集分集使用相同的发布版本和永久权益模型。"""
     work = await db.get(Work, work_id)
     if not work:
@@ -348,12 +348,20 @@ async def epay_notify(request: Request, db: DB) -> PlainTextResponse:
         params = {key: str(value) for key, value in request.query_params.items()}
     if not epay.verify(params):
         return PlainTextResponse("fail", status_code=400)
+    from app.config import get_settings
+
+    expected_pid = str(get_settings().epay_pid or "").strip()
+    got_pid = str(params.get("pid") or "").strip()
+    if expected_pid and got_pid and got_pid != expected_pid:
+        return PlainTextResponse("fail", status_code=400)
     if not _notify_success(params):
         return PlainTextResponse("success")
     trade_no = str(params.get("out_trade_no") or "")
     order = (await db.execute(select(ContentOrder).where(ContentOrder.out_trade_no == trade_no).with_for_update())).scalar_one_or_none()
     if not order:
         return PlainTextResponse("fail", status_code=404)
+    if order.status == "failed":
+        return PlainTextResponse("fail", status_code=409)
     try:
         amount = Decimal(str(params.get("money") or "")) * 100
         if not amount.is_finite() or amount != amount.to_integral_value():

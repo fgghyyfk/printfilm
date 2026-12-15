@@ -346,8 +346,6 @@ class AdminModelSettingsPatch(BaseModel):
     clear_smtp_password: bool = Field(default=False, description="是否显式清空SMTP 认证密码；默认为 false；若同时提交非空新值，以新值为准")
 
     public_base_url: str | None = Field(default=None, description="站点公开访问地址，用于生成外部可访问链接；省略或 null 时不修改")
-    ffmpeg_path: str | None = Field(default=None, description="FFmpeg 可执行文件路径或命令名称；省略或 null 时不修改")
-    ffprobe_path: str | None = Field(default=None, description="FFprobe 可执行文件路径或命令名称；省略或 null 时不修改")
     marketplace_enabled: bool | None = Field(default=None, description="是否启用数字资产市场；管理端保存后以数据库配置为准；省略或 null 时不修改")
 
     ad_banned_extra: str | None = None
@@ -496,8 +494,6 @@ def model_config_field_names() -> tuple[str, ...]:
         "smtp_from",
         "smtp_use_tls",
         "public_base_url",
-        "ffmpeg_path",
-        "ffprobe_path",
         "marketplace_enabled",
         "ad_banned_extra",
         "model_vision",

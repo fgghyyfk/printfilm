@@ -39,7 +39,10 @@ class DeAiPolishRequest(BaseModel):
     summary="0 成本去 AI 味规则体检",
     description="不调用大模型、不扣费，按内置中文/英文去 AI 味规则即时扫描模板句式、套路动作与空洞热词。",
 )
-async def deai_lint(body: DeAiLintRequest) -> dict[str, Any]:
+async def deai_lint(
+    body: DeAiLintRequest,
+    _user: User = Depends(get_current_user),
+) -> dict[str, Any]:
     return lint_ai_flavor(body.text, body.mode)
 
 

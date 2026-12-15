@@ -53,3 +53,20 @@ export function uploadFile<T>(path: string, file: File, onError?: ApiErrorHandle
   body.append('file', file)
   return transport.json<T>(path, scopedRequestInit(path, { method: 'POST', body }), onError)
 }
+
+/** 主动通知服务端递增 token_version 吊销旧令牌，再清理本地会话（即使网络异常也确保本地清除）。 */
+export async function logoutSession(): Promise<void> {
+  const token = localStorage.getItem('token')
+  if (token) {
+    try {
+      await fetch(`${API_BASE}/api/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        keepalive: true,
+      })
+    } catch {
+      // 网络失败不阻塞退出，仍立即清理本地凭据
+    }
+  }
+  localStorage.removeItem('token')
+}

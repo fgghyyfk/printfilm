@@ -270,7 +270,7 @@ export default function EditorPage() {
                 return
               }
               if (project.final_video_url) {
-                window.open(api.assetUrl(project.final_video_url, project.updated_at), '_blank')
+                window.open(api.assetUrl(project.final_video_url, project.updated_at), '_blank', 'noopener,noreferrer')
               }
             }}
           >

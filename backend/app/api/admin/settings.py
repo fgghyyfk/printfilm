@@ -1,7 +1,7 @@
 """管理员模型路由、运行配置及媒体价格管理接口。"""
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -206,14 +206,29 @@ async def admin_get_model_settings(
 )
 async def admin_patch_model_settings(
     body: AdminModelSettingsPatch,
-    _admin: User = Depends(get_current_admin),
+    request: Request,
+    admin: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ) -> AdminModelSettingsSaveOut:
     # 部分更新模型配置；密钥留空表示不修改
+    from app.services.audit import record_audit_event
+
     try:
         settings, applied = await patch_admin_model_settings(db, body)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await record_audit_event(
+        db,
+        event_type="admin.settings.patch",
+        outcome="success",
+        actor_user_id=admin.id,
+        actor_email=admin.email,
+        target_type="app_settings",
+        target_id="default",
+        request=request,
+        detail={"applied_fields": applied},
+    )
+    await db.commit()
     return AdminModelSettingsSaveOut(settings=settings, applied_fields=applied)
 
 
@@ -259,7 +274,10 @@ async def admin_list_upstream_models(
             capability=body.capability,
         )
     except RuntimeError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        import logging
+
+        logging.getLogger(__name__).warning("上游模型目录查询失败: %s", exc)
+        raise HTTPException(status_code=400, detail="上游模型目录查询失败，请检查渠道配置与连通性") from exc
     return {"models": models}
 
 

@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import base64
 import concurrent.futures
 import json
 import os
@@ -15,14 +16,19 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.request
+import hmac
 import uuid
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-HOST = os.environ.get("BLENDER_SERVICE_HOST", "0.0.0.0")
+HOST = os.environ.get("BLENDER_SERVICE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("BLENDER_SERVICE_PORT", "8205"))
+API_KEY = (os.environ.get("BLENDER_API_KEY") or "").strip()
+ALLOW_UNAUTH = (os.environ.get("BLENDER_ALLOW_UNAUTH") or "").strip().lower() == "true"
+_JOB_ID_RE = re.compile(r"^[a-f0-9]{8,32}$")
 BLENDER_BIN = os.environ.get(
     "BLENDER_BIN", r"C:\opt\blender\blender-4.5.17-windows-x64\blender.exe"
 )
@@ -37,6 +43,61 @@ _JOBS_LOCK = threading.Lock()
 _JOBS: dict[str, dict[str, Any]] = {}
 # 单张 RTX 3090 同时跑 1 个整片任务（内部最多 4 幕并发），避免显存抖动
 _GPU_JOB_LOCK = threading.Semaphore(1)
+_SIBLING_UNLOAD_URLS = (
+    os.environ.get("IMAGE3D_UNLOAD_URL", "http://127.0.0.1:8206/v1/unload-vram"),
+    "http://127.0.0.1:8191/unload",
+    "http://127.0.0.1:8192/unload",
+    "http://127.0.0.1:8194/unload",
+)
+
+
+def _release_sibling_vram() -> None:
+    """Blender GPU 开工前温和通知同机 AI 服务（Hunyuan3D / IndexTTS / VoxCPM / ACE-Step）释放闲置显存。"""
+    for url in _SIBLING_UNLOAD_URLS:
+        if not url:
+            continue
+        try:
+            req = urllib.request.Request(url, data=b"{}", method="POST")
+            with urllib.request.urlopen(req, timeout=2.0) as resp:
+                info = resp.read().decode("utf-8", errors="ignore")[:120]
+                print(f"[blender-gpu] VRAM unload {url}: {info}", flush=True)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _materialize_job_glbs(job_dir: Path, payload: dict[str, Any], scenes: list[dict[str, Any]]) -> None:
+    """将整片任务随附的自定义 GLB 资产（payload.glb_assets 或 actor.glb_base64）落盘并注入 glbLocalPath。"""
+    assets_dir = job_dir / "assets"
+    saved_map: dict[str, str] = {}
+    glb_assets = payload.get("glb_assets")
+    if isinstance(glb_assets, dict) and glb_assets:
+        assets_dir.mkdir(parents=True, exist_ok=True)
+        for idx, (key, b64) in enumerate(glb_assets.items()):
+            raw_b64 = str(b64 or "").strip()
+            if not raw_b64:
+                continue
+            out_glb = assets_dir / f"asset_{idx:02d}.glb"
+            out_glb.write_bytes(base64.b64decode(raw_b64))
+            saved_map[str(key)] = str(out_glb)
+
+    for s_idx, sc in enumerate(scenes):
+        actors = (sc.get("config") or {}).get("actors")
+        if not isinstance(actors, list):
+            continue
+        for a_idx, actor in enumerate(actors):
+            if not isinstance(actor, dict):
+                continue
+            # 严禁调用方直接注入宿主机本地路径
+            actor.pop("glbLocalPath", None)
+            ref_key = str(actor.get("glbAssetKey") or actor.get("glbUrl") or "").strip()
+            if ref_key and ref_key in saved_map:
+                actor["glbLocalPath"] = saved_map[ref_key]
+            b64 = str(actor.pop("glb_base64", "") or "").strip()
+            if b64:
+                assets_dir.mkdir(parents=True, exist_ok=True)
+                out_glb = assets_dir / f"s{s_idx:02d}_a{a_idx:02d}.glb"
+                out_glb.write_bytes(base64.b64decode(b64))
+                actor["glbLocalPath"] = str(out_glb)
 
 
 def _cleanup_old_jobs() -> None:
@@ -52,8 +113,11 @@ def _cleanup_old_jobs() -> None:
             continue
 
 
-def _resolution_for_aspect(aspect: str) -> tuple[int, int]:
-    return (720, 1280) if str(aspect).strip() == "9:16" else (1280, 720)
+def _resolution_for_aspect(aspect: str, resolution: str = "720p") -> tuple[int, int]:
+    is_1080 = str(resolution or "").strip().lower() in ("1080p", "fhd", "fullhd", "1080")
+    if str(aspect).strip() == "9:16":
+        return (1080, 1920) if is_1080 else (720, 1280)
+    return (1920, 1080) if is_1080 else (1280, 720)
 
 
 def _render_single_scene(
@@ -66,6 +130,7 @@ def _render_single_scene(
     fps: int,
     samples: int,
     make_cover: bool,
+    render_engine: str = "eevee",
 ) -> Path:
     if idx > 0:
         # 错峰启动避免 Windows EEVEE 着色器编译抢锁
@@ -83,6 +148,7 @@ def _render_single_scene(
         BLENDER_BIN,
         "-b",
         "--factory-startup",
+        "--disable-autoexec",
         "--python",
         str(RENDER_SCRIPT),
         "--",
@@ -96,6 +162,8 @@ def _render_single_scene(
         str(fps),
         "--samples",
         str(samples),
+        "--engine",
+        "cycles" if str(render_engine).lower() == "cycles" else "eevee",
         "--out",
         str(out_mp4),
     ]
@@ -152,8 +220,10 @@ def _run_job(job_id: str, payload: dict[str, Any]) -> None:
     scenes = spec.get("scenes") or []
     aspect = str(payload.get("aspect") or spec.get("aspect") or "9:16")
     fps = max(12, min(60, int(payload.get("fps") or spec.get("fps") or 30)))
-    samples = max(12, min(64, int(payload.get("samples") or 24)))
-    width, height = _resolution_for_aspect(aspect)
+    samples = max(12, min(128, int(payload.get("samples") or 24)))
+    render_engine = str(payload.get("quality") or payload.get("engine") or spec.get("quality") or "eevee").lower()
+    res_tier = str(payload.get("resolution") or spec.get("resolution") or "720p")
+    width, height = _resolution_for_aspect(aspect, res_tier)
 
     job_dir = JOBS_ROOT / job_id
     job_dir.mkdir(parents=True, exist_ok=True)
@@ -161,12 +231,15 @@ def _run_job(job_id: str, payload: dict[str, Any]) -> None:
     with _GPU_JOB_LOCK:
         try:
             _cleanup_old_jobs()
+            _release_sibling_vram()
+            _materialize_job_glbs(job_dir, payload, scenes)
             with _JOBS_LOCK:
                 job = _JOBS[job_id]
                 job["status"] = "running"
-                job["stage"] = f"RTX 3090 启动 {min(MAX_SCENE_WORKERS, len(scenes))} 路并发 EEVEE Next 精渲…"
+                eng_name = "Cycles GPU 光追" if render_engine == "cycles" else "EEVEE Next 精渲"
+                job["stage"] = f"RTX 3090 启动 {1 if render_engine == 'cycles' else min(MAX_SCENE_WORKERS, len(scenes))} 路并发 {eng_name}…"
 
-            workers = min(MAX_SCENE_WORKERS, max(1, len(scenes)))
+            workers = 1 if render_engine == "cycles" else min(MAX_SCENE_WORKERS, max(1, len(scenes)))
             with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
                 futs = [
                     pool.submit(
@@ -180,6 +253,7 @@ def _run_job(job_id: str, payload: dict[str, Any]) -> None:
                         fps,
                         samples,
                         idx == 0,
+                        render_engine,
                     )
                     for idx, sc in enumerate(scenes)
                 ]
@@ -245,9 +319,14 @@ class BlenderHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if not self._check_auth():
+            return
         parts = [p for p in path.split("/") if p]
         if len(parts) == 2 and parts[0] == "jobs":
             job_id = parts[1]
+            if not _JOB_ID_RE.match(job_id):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"detail": "非法任务编号"})
+                return
             with _JOBS_LOCK:
                 job = _JOBS.get(job_id)
                 if job is None:
@@ -258,31 +337,65 @@ class BlenderHandler(BaseHTTPRequestHandler):
             return
 
         if len(parts) == 3 and parts[0] == "jobs" and parts[2] == "cover":
-            self._send_file(JOBS_ROOT / parts[1] / "cover.png", "image/png")
+            if not _JOB_ID_RE.match(parts[1]):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"detail": "非法任务编号"})
+                return
+            target = (JOBS_ROOT / parts[1] / "cover.png").resolve()
+            if not target.is_relative_to(JOBS_ROOT.resolve()):
+                self._send_json(HTTPStatus.FORBIDDEN, {"detail": "禁止访问"})
+                return
+            self._send_file(target, "image/png")
             return
 
         if len(parts) == 4 and parts[0] == "jobs" and parts[2] == "clip":
+            if not _JOB_ID_RE.match(parts[1]):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"detail": "非法任务编号"})
+                return
             try:
                 idx = int(parts[3])
             except ValueError:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"detail": "非法幕序号"})
                 return
-            self._send_file(JOBS_ROOT / parts[1] / f"scene_{idx:02d}.mp4", "video/mp4")
+            if idx < 0 or idx > 99:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"detail": "非法幕序号"})
+                return
+            target = (JOBS_ROOT / parts[1] / f"scene_{idx:02d}.mp4").resolve()
+            if not target.is_relative_to(JOBS_ROOT.resolve()):
+                self._send_json(HTTPStatus.FORBIDDEN, {"detail": "禁止访问"})
+                return
+            self._send_file(target, "video/mp4")
             return
 
         self._send_json(HTTPStatus.NOT_FOUND, {"detail": "未知路径"})
 
+    def _check_auth(self) -> bool:
+        if not API_KEY:
+            if ALLOW_UNAUTH:
+                return True
+            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"detail": "BLENDER_API_KEY 未配置，拒绝未鉴权访问"})
+            return False
+        got = str(self.headers.get("Authorization") or "")
+        if hmac.compare_digest(got, f"Bearer {API_KEY}"):
+            return True
+        self._send_json(HTTPStatus.UNAUTHORIZED, {"detail": "Unauthorized"})
+        return False
+
     def do_POST(self) -> None:
+        if not self._check_auth():
+            return
         path = self.path.split("?", 1)[0].rstrip("/")
         if path == "/convert-blend":
             self._handle_convert_blend()
+            return
+        if path == "/render-still":
+            self._handle_render_still()
             return
         if path != "/jobs":
             self._send_json(HTTPStatus.NOT_FOUND, {"detail": "未知路径"})
             return
         length = int(self.headers.get("Content-Length") or "0")
-        if length <= 0 or length > 5 * 1024 * 1024:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"detail": "请求体为空或过大"})
+        if length <= 0 or length > 60 * 1024 * 1024:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"detail": "请求体为空或超过 60MB 上限"})
             return
         try:
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -331,7 +444,7 @@ class BlenderHandler(BaseHTTPRequestHandler):
         try:
             src_blend.write_bytes(self.rfile.read(length))
             proc = subprocess.run(
-                [BLENDER_BIN, "-b", str(src_blend), "--python", str(EXPORT_GLB_SCRIPT), "--", "--out", str(out_glb)],
+                [BLENDER_BIN, "-b", "--factory-startup", "--disable-autoexec", str(src_blend), "--python", str(EXPORT_GLB_SCRIPT), "--", "--out", str(out_glb)],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
@@ -346,6 +459,95 @@ class BlenderHandler(BaseHTTPRequestHandler):
             self._send_file(out_glb, "model/gltf-binary")
         except subprocess.TimeoutExpired:
             self._send_json(HTTPStatus.GATEWAY_TIMEOUT, {"detail": "Blender 转换超时（>90s），请精简模型面数后重试"})
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def _handle_render_still(self) -> None:
+        """同步渲染单帧电影级 PNG 静帧（支持 Cycles GPU 光追 / EEVEE Next，供快速定妆与漫剧首帧参考）。"""
+        length = int(self.headers.get("Content-Length") or "0")
+        if length <= 0 or length > 40 * 1024 * 1024:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"detail": "请求体为空或超过 40MB 上限"})
+            return
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except Exception:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"detail": "无效 JSON"})
+            return
+
+        scene_spec = payload.get("scene") or {}
+        if not isinstance(scene_spec, dict) or not scene_spec:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"detail": "scene 不能为空"})
+            return
+        aspect = str(payload.get("aspect") or "16:9")
+        res_tier = str(payload.get("resolution") or "720p")
+        width, height = _resolution_for_aspect(aspect, res_tier)
+        engine = "cycles" if str(payload.get("engine") or payload.get("quality") or "cycles").lower() == "cycles" else "eevee"
+        samples = max(16, min(128, int(payload.get("samples") or (64 if engine == "cycles" else 24))))
+
+        work = JOBS_ROOT / f"still_{uuid.uuid4().hex[:10]}"
+        work.mkdir(parents=True, exist_ok=True)
+        # 若调用方随 actor 附带 glb_base64（如刚由 Hunyuan3D-2 生成的高模），落盘到临时目录并注入 glbLocalPath
+        actors = (scene_spec.get("config") or {}).get("actors")
+        if isinstance(actors, list):
+            for idx, actor in enumerate(actors):
+                if not isinstance(actor, dict):
+                    continue
+                actor.pop("glbLocalPath", None)
+                b64 = str(actor.pop("glb_base64", "") or "").strip()
+                if b64:
+                    glb_file = work / f"actor_{idx}.glb"
+                    glb_file.write_bytes(base64.b64decode(b64))
+                    actor["glbLocalPath"] = str(glb_file)
+
+        scene_json = work / "scene.json"
+        out_png = work / "still.png"
+        out_dummy = work / "dummy.mp4"
+        try:
+            scene_json.write_text(json.dumps(scene_spec, ensure_ascii=False, indent=2), encoding="utf-8")
+            with _GPU_JOB_LOCK:
+                if engine == "cycles":
+                    _release_sibling_vram()
+                proc = subprocess.run(
+                    [
+                        BLENDER_BIN,
+                        "-b",
+                        "--factory-startup",
+                        "--disable-autoexec",
+                        "--python",
+                        str(RENDER_SCRIPT),
+                        "--",
+                        "--scene-json",
+                        str(scene_json),
+                        "--width",
+                        str(width),
+                        "--height",
+                        str(height),
+                        "--fps",
+                        "24",
+                        "--samples",
+                        str(samples),
+                        "--engine",
+                        engine,
+                        "--out",
+                        str(out_dummy),
+                        "--cover",
+                        str(out_png),
+                        "--still-only",
+                    ],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    encoding="utf-8",
+                    errors="ignore",
+                    timeout=180,
+                )
+            if proc.returncode != 0 or not out_png.exists():
+                tail = (proc.stdout or "").strip()[-400:]
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"detail": f"Blender 静帧渲染失败：{tail}"})
+                return
+            self._send_file(out_png, "image/png")
+        except subprocess.TimeoutExpired:
+            self._send_json(HTTPStatus.GATEWAY_TIMEOUT, {"detail": "Blender 静帧渲染超时"})
         finally:
             shutil.rmtree(work, ignore_errors=True)
 

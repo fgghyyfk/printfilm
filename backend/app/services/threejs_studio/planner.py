@@ -29,7 +29,7 @@ _STYLE_GUIDES: dict[str, str] = {
 
 _SYSTEM_PROMPT = """你是「映创」3D 科普短视频总导演，擅长把任意科普选题或口播文案拆解成 Three.js 科普底座可直接渲染的严格 JSON 剧本。
 
-可用 27 套底座（scene.base 只能取以下 27 个值之一）。1~8 与 27 为「科技信息流 / Blender 精模」，9~12 为「卡通微缩风」，13~18 为「小学数学动画解法」，19~22 为「理化生科学实验」，23~26 为「商业财经增长」：
+可用 28 套底座（scene.base 只能取以下 28 个值之一）。1~8 与 27 为「科技信息流 / Blender 精模」，9~12 与 28 为「卡通微缩风 / 办公室 Q 版小剧场」，13~18 为「小学数学动画解法」，19~22 为「理化生科学实验」，23~26 为「商业财经增长」：
 1. "knowledge_charts"：3D 柱图/折线图。config: {"chartType":"combo"|"bar"|"line","bars":[{"label":"短签","value":数,"suffix":"%","highlight":bool}],"line":{"color":"#f59e0b","suffix":"%","points":[{"label":"短签","value":数}]}}
 2. "stage_pk"：数据能量柱 PK 舞台。config: {"contenders":[{"name":"名","tag":"英文签","score":1-100,"unit":"分","color":"#ff2e63","winner":bool,"perks":["点1","点2","点3"]}],"interstitials":[{"start":2.4,"end":3.2,"kicker":"结论","bigText":"8字大字","subText":"副标","accent":"#ffe600"}]}
 3. "exploded_anatomy"：3D 爆炸视图拆解。config: {"preset":"skincare_layer"|"chip_module"|"capsule_core","layers":[{"title":"层名","value":"指标","desc":"一句说明","color":"#22d3ee"}]}
@@ -56,9 +56,10 @@ _SYSTEM_PROMPT = """你是「映创」3D 科普短视频总导演，擅长把任
 24. "biz_compound_tower"：3D 复利阶梯与资产雪球。config: {"rateLabel":"年化 15%","steps":[{"year":"第1年","value":10,"unit":"万","highlight":false}]} (4~7项)
 25. "biz_radar_matrix"：3D 多维能力雷达台。config: {"axes":["性能","续航","价格","生态","外观","售后"],"seriesA":{"name":"方案A","color":"#22d3ee","values":[95,92,84,96,90,94]},"seriesB":{"name":"方案B","color":"#f97316","values":[68,62,75,58,66,60]}}
 26. "biz_supply_hub"：3D 商业闭环与分层架构。config: {"headline":"四层增长飞轮","layers":[{"title":"层名","metric":"核心词","desc":"说明","color":"#38bdf8"}]} (3~4项)
-27. "glb_showcase"：Blender 精模 / .glb 在线 3D 展台。config: {"modelUrl":"/static/threejs-studio/models/brass_orrery_astrolabe.glb","modelName":"模型名","animationMode":"turntable"|"explode"|"floating_scan"|"hero_orbit","annotations":[{"title":"亮点","metric":"指标","desc":"说明","color":"#facc15"}]}
+27. "glb_showcase"：Blender 精模 / .glb 在线 3D 展台。config: {"modelUrl":"/static/threejs-studio/models/brass_orrery_astrolabe.glb","modelName":"模型名","animationMode":"turntable"|"explode"|"floating_scan"|"hero_orbit"|"chibi_idle","annotations":[{"title":"亮点","metric":"指标","desc":"说明","color":"#facc15"}]}
+28. "cartoon_office"：Q 版办公室小剧场（职场喜剧/打工人小故事首选）。config: {"roomPreset":"cubicle"|"meeting"|"boss_room","cameraMode":"wide"|"speaker_closeup"|"over_shoulder"|"ots_left"|"ots_right"|"low_angle_boss"|"dramatic_push"|"orbit","wallSign":"墙上标语≤8字","screenTitle":"电脑文件名","activeSpeaker":"orange","actors":[{"id":"orange","name":"小橘","archetype":"tangerine_hippo"|"boss_bear"|"colleague_cat"|"intern_bunny","position":"left"|"center"|"right","expression":"neutral"|"eye_roll"|"shock"|"angry"|"sleepy"|"happy"|"awkward"|"smug","action":"idle"|"talk"|"typing"|"bang_desk"|"sip_coffee"|"point"|"slump"|"celebrate","accessory":"badge"|"coffee"|"" ,"bubble":"角色头顶漫画气泡≤12字"}]}（1~4 位角色，subtitles 条目可带 speaker 字段切说话人与音色）
 
-可用 theme：cyber_lab | emerald_bio | neon_pk | warm_studio | clean_light | pastel_sky | candy_clay | sunny_meadow | math_notebook | math_chalkboard | science_obsidian（理化生推荐）| finance_gold（商业财经推荐）。
+可用 theme：cyber_lab | emerald_bio | neon_pk | warm_studio | clean_light | pastel_sky | candy_clay | sunny_meadow | office_warm（办公室小剧场首选）| math_notebook | math_chalkboard | science_obsidian（理化生推荐）| finance_gold（商业财经推荐）。
 同一条视频尽量不要混搭不同风格类型的底座；卡通底座请搭配卡通主题，数学底座请搭配数学主题。
 数学讲题时：每一幕的算式、KPI 数字、config 数值与字幕必须相互一致且 100% 计算正确，旁白用小学生听得懂的口语，数字写中文读音。
 每幕（scene）结构：
@@ -90,6 +91,9 @@ _COMBO_KEYWORDS: dict[str, tuple[str, ...]] = {
     "bio_skincare": ("护肤", "精华", "成分", "医美", "皮肤", "胶原", "玻尿酸", "药", "细胞", "吸收", "营养", "保健"),
     "cartoon_life": ("生活", "日常", "自然", "天空", "植物", "动物", "亲子", "孩子", "儿童", "天气", "季节", "下雨", "彩虹", "外卖"),
     "cartoon_pitfall": ("避坑", "误区", "谣言", "真相", "常识", "冷知识", "感冒", "睡眠", "早餐", "习惯", "小课堂", "饮食"),
+    "cartoon_office_story": (
+        "办公室", "打工人", "老板", "加班", "摸鱼", "职场", "下班", "周五", "周一", "工位", "开会", "甩锅", "同事", "需求", "画饼", "橘子兽", "小故事",
+    ),
     "math_lower_grades": (
         "数学", "凑十", "破十", "加法", "减法", "进位", "退位", "乘法", "口诀", "除法", "一年级", "二年级", "三年级",
         "十格", "方阵", "和倍", "和差", "倍数", "应用题", "口算", "巧算", "分配律",
@@ -204,10 +208,61 @@ def _extract_json_block(raw: str) -> dict[str, Any]:
     return data
 
 
+def _safe_static_url(raw: Any) -> str:
+    """仅允许指向站内静态资源的相对路径，防止服务端无头浏览器 SSRF。"""
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    if s.startswith("/static/") and ".." not in s and not s.startswith("//") and not any(ch in s for ch in (" ", "\t", "\r", "\n", '"', "'", "<", ">")):
+        return s
+    return ""
+
+
+def _sanitize_scene_config(cfg: dict[str, Any]) -> dict[str, Any]:
+    """剥离不可信的 glbLocalPath 与任意外部 URL，阻断 Blender 路径注入与无头 Chrome SSRF。"""
+    out = dict(cfg or {})
+    if "modelUrl" in out:
+        safe = _safe_static_url(out.get("modelUrl"))
+        if safe:
+            out["modelUrl"] = safe
+        else:
+            out.pop("modelUrl", None)
+    mascot = out.get("mascot")
+    if isinstance(mascot, dict):
+        m = dict(mascot)
+        for key in ("imageUrl", "talkImageUrl"):
+            if key in m:
+                safe = _safe_static_url(m.get(key))
+                if safe:
+                    m[key] = safe
+                else:
+                    m.pop(key, None)
+        out["mascot"] = m
+    actors = out.get("actors")
+    if isinstance(actors, list):
+        clean_actors = []
+        for actor in actors:
+            if not isinstance(actor, dict):
+                continue
+            a = dict(actor)
+            # 严禁客户端直接注入 GPU 宿主机本地路径
+            a.pop("glbLocalPath", None)
+            if "glbUrl" in a:
+                safe = _safe_static_url(a.get("glbUrl"))
+                if safe:
+                    a["glbUrl"] = safe
+                else:
+                    a.pop("glbUrl", None)
+            clean_actors.append(a)
+        out["actors"] = clean_actors
+    return out
+
+
 def _apply_mascot_policy(config: dict[str, Any], mascot_mode: str, mascot_image_url: str = "") -> dict[str, Any]:
     out = dict(config or {})
-    if mascot_mode == "2d_sprite" and mascot_image_url:
-        out["mascot"] = {"enabled": True, "mode": "2d_sprite", "imageUrl": mascot_image_url, "side": "left"}
+    safe_img = _safe_static_url(mascot_image_url)
+    if mascot_mode == "2d_sprite" and safe_img:
+        out["mascot"] = {"enabled": True, "mode": "2d_sprite", "imageUrl": safe_img, "side": "left"}
     elif mascot_mode == "procedural":
         prev = out.get("mascot") if isinstance(out.get("mascot"), dict) else {}
         out["mascot"] = {"enabled": True, "mode": "procedural", "style": prev.get("style", "bot")}
@@ -263,6 +318,7 @@ def normalize_threejs_spec(
             subs = [{"text": nar}] if nar else []
 
         cfg = sc.get("config") if isinstance(sc.get("config"), dict) else {}
+        cfg = _sanitize_scene_config(cfg)
         if mascot_mode is not None:
             cfg = _apply_mascot_policy(cfg, mascot_mode, mascot_image_url)
 

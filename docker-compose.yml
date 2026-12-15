@@ -3,10 +3,19 @@
 #       docker compose --env-file deploy/.env.docker up -d --build
 name: printfilm
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-printfilm}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-strong-db-password}
@@ -19,21 +28,29 @@ services:
       timeout: 5s
       retries: 20
     ports:
-      - "15432:5432"
+      - "${PG_BIND_HOST:-127.0.0.1}:15432:5432"
 
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "sh"
+      - "-c"
+      - 'if [ -n "$$REDIS_PASSWORD" ]; then exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass "$$REDIS_PASSWORD"; else exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru; fi'
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     volumes:
       - printfilm_redisdata:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", 'if [ -n "$$REDIS_PASSWORD" ]; then redis-cli -a "$$REDIS_PASSWORD" ping; else redis-cli ping; fi']
       interval: 5s
       timeout: 3s
       retries: 20
     ports:
-      - "16379:6379"
+      - "${REDIS_BIND_HOST:-127.0.0.1}:16379:6379"
 
   api:
     image: printfilm-api:latest
@@ -41,15 +58,20 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     env_file:
       - deploy/.env.docker
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-printfilm}:${POSTGRES_PASSWORD:-change-me-strong-db-password}@postgres:5432/${POSTGRES_DB:-printfilm}
       DATABASE_URL_SYNC: postgresql+psycopg2://${POSTGRES_USER:-printfilm}:${POSTGRES_PASSWORD:-change-me-strong-db-password}@postgres:5432/${POSTGRES_DB:-printfilm}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       THREEJS_RENDERER_URL: ${THREEJS_RENDERER_URL:-http://renderer:8196}
+      THREEJS_RENDERER_API_KEY: ${THREEJS_RENDERER_API_KEY:-}
     volumes:
       - printfilm_media:/app/static/generated
+      - ./cli:/app/cli:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,7 +90,7 @@ services:
       retries: 8
       start_period: 40s
     ports:
-      - "8000:8000"
+      - "${API_BIND_HOST:-127.0.0.1}:8000:8000"
 
   renderer:
     image: printfilm-renderer:latest
@@ -76,8 +98,12 @@ services:
       context: ./renderer
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     environment:
       RENDERER_PORT: 8196
+      RENDERER_API_KEY: ${THREEJS_RENDERER_API_KEY:-}
       RENDER_MAX_CONCURRENCY: ${RENDER_MAX_CONCURRENCY:-2}
       RENDER_GL_BACKEND: ${RENDER_GL_BACKEND:-swiftshader}
       RENDERER_STATIC_ROOT: /app/static
@@ -96,7 +122,7 @@ services:
       retries: 5
       start_period: 15s
     ports:
-      - "8196:8196"
+      - "${RENDERER_BIND_HOST:-127.0.0.1}:8196:8196"
 
   web:
     image: printfilm-web:latest
@@ -104,11 +130,14 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       api:
         condition: service_healthy
     ports:
-      - "8080:80"
+      - "${WEB_BIND_HOST:-0.0.0.0}:8080:80"
 
   admin-web:
     image: printfilm-admin-web:latest
@@ -116,11 +145,14 @@ services:
       context: ./admin
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       api:
         condition: service_healthy
     ports:
-      - "8081:80"
+      - "${ADMIN_BIND_HOST:-127.0.0.1}:8081:80"
 
 volumes:
   printfilm_pgdata:
