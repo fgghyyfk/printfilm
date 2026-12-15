@@ -97,12 +97,17 @@ def wear_hint(size: str | None) -> str:
     return SIZES[normalize_size(size)][2]
 
 
-def build_prompt(*, slot_prompt: str, scene: str, ref: str, size: str | None, material: str | None = None) -> str:
-    """拼装丝巾槽位的底图提示词（质感与模特造型随材质变化）。"""
+def build_prompt(*, slot_prompt: str, scene: str, ref: str, size: str | None, material: str | None = None,
+                 no_text: bool = False) -> str:
+    """拼装丝巾槽位的底图提示词（质感与模特造型随材质变化）；no_text 为纯图满画幅构图。"""
     _, texture, look = MATERIALS[normalize_material(material)]
     prefix = MODEL_PREFIX if ref == "model" else PRODUCT_PREFIX
+    no_text_hint = (
+        "纯视觉满画幅商业摄影，主体居中或自然平衡构图，不需要为文字预留空白区域，严禁在画面中生成任何文字、标题或水印"
+        if no_text else ""
+    )
     parts = [prefix, slot_prompt, scene, f"丝巾规格：{size_label(size)}，{wear_hint(size)}" if ref == "model" else "",
-             look if ref == "model" else "", texture, LOCK_SUFFIX]
+             look if ref == "model" else "", texture, no_text_hint, LOCK_SUFFIX]
     return "。".join(p.strip("。 ") for p in parts if p and p.strip())
 
 
@@ -247,40 +252,50 @@ def _busiest_box(im: Image.Image, frac: float) -> tuple[int, int, int, int]:
     return box
 
 
-def render_crop(product: Path, out: Path, *, copy: dict, size: tuple[int, int] = OUTPUT_SIZE) -> Path:
-    """纹样细节：从平铺原图裁出细节最丰富的局部放大，底部一行说明（不调模型）。"""
+def render_crop(product: Path, out: Path, *, copy: dict, size: tuple[int, int] = OUTPUT_SIZE,
+                no_text: bool = False) -> Path:
+    """纹样细节：从平铺原图裁出细节最丰富的局部放大；no_text 时满画幅输出纯图，否则底部排一行说明。"""
     W, H = size
     canvas = Image.new("RGBA", size, PAPER + (255,))
     with Image.open(product) as src:
         im = ImageOps.exif_transpose(src).convert("RGB")
     crop = im.crop(_busiest_box(im, 0.42))
-    area_h = int(H * 0.8)
+    area_h = H if no_text else int(H * 0.8)
     canvas.paste(ImageOps.fit(crop, (W, area_h), Image.Resampling.LANCZOS), (0, 0))
-    draw = ImageDraw.Draw(canvas)
-    title_font, sub_font = _serif(int(W * 0.045)), _serif(int(W * 0.026))
-    title, sub = str(copy.get("title") or "纹样细节"), str(copy.get("subtitle") or "")
-    y = area_h + int(H * 0.05)
-    draw.text(((W - title_font.getlength(title)) / 2, y), title, font=title_font, fill=INK)
-    if sub:
-        draw.text(((W - sub_font.getlength(sub)) / 2, y + int(title_font.size * 1.6)), sub, font=sub_font, fill=MUTED)
+    if not no_text:
+        draw = ImageDraw.Draw(canvas)
+        title_font, sub_font = _serif(int(W * 0.045)), _serif(int(W * 0.026))
+        title, sub = str(copy.get("title") or "纹样细节"), str(copy.get("subtitle") or "")
+        y = area_h + int(H * 0.05)
+        draw.text(((W - title_font.getlength(title)) / 2, y), title, font=title_font, fill=INK)
+        if sub:
+            draw.text(((W - sub_font.getlength(sub)) / 2, y + int(title_font.size * 1.6)), sub, font=sub_font, fill=MUTED)
     out.parent.mkdir(parents=True, exist_ok=True)
     canvas.convert("RGB").save(out, format="JPEG", quality=93)
     return out
 
 
-def render_flat(product: Path, out: Path, *, copy: dict, size: tuple[int, int] = OUTPUT_SIZE) -> Path:
-    """平铺原图页：浅底居中平铺图 + 底部一行说明（不调模型）。"""
+def render_flat(product: Path, out: Path, *, copy: dict, size: tuple[int, int] = OUTPUT_SIZE,
+                no_text: bool = False) -> Path:
+    """平铺原图页：浅底居中平铺图；no_text 时纯图居中不加文字，否则底部排说明。"""
     W, H = size
-    canvas, (_, _, _, y2) = _flat_canvas(product, size, top_ratio=0.16 if H > W else 0.1)
-    draw = ImageDraw.Draw(canvas)
-    title_font, sub_font = _serif(int(W * 0.045)), _serif(int(W * 0.026))
-    title, sub = str(copy.get("title") or ""), str(copy.get("subtitle") or "")
-    y = y2 + int(H * 0.05)
-    if title:
-        draw.text(((W - title_font.getlength(title)) / 2, y), title, font=title_font, fill=INK)
-        y += int(title_font.size * 1.6)
-    if sub:
-        draw.text(((W - sub_font.getlength(sub)) / 2, y), sub, font=sub_font, fill=MUTED)
+    if no_text:
+        canvas = Image.new("RGBA", size, PAPER + (255,))
+        with Image.open(product) as src:
+            im = ImageOps.exif_transpose(src).convert("RGB")
+        im.thumbnail((int(W * 0.84), int(H * 0.84)), Image.Resampling.LANCZOS)
+        canvas.paste(im, ((W - im.width) // 2, (H - im.height) // 2))
+    else:
+        canvas, (_, _, _, y2) = _flat_canvas(product, size, top_ratio=0.16 if H > W else 0.1)
+        draw = ImageDraw.Draw(canvas)
+        title_font, sub_font = _serif(int(W * 0.045)), _serif(int(W * 0.026))
+        title, sub = str(copy.get("title") or ""), str(copy.get("subtitle") or "")
+        y = y2 + int(H * 0.05)
+        if title:
+            draw.text(((W - title_font.getlength(title)) / 2, y), title, font=title_font, fill=INK)
+            y += int(title_font.size * 1.6)
+        if sub:
+            draw.text(((W - sub_font.getlength(sub)) / 2, y), sub, font=sub_font, fill=MUTED)
     out.parent.mkdir(parents=True, exist_ok=True)
     canvas.convert("RGB").save(out, format="JPEG", quality=93)
     return out

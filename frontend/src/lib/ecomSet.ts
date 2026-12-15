@@ -101,9 +101,40 @@ export function hasCopy(item: Pick<EcomSetItem, 'layout'>): boolean {
   return item.layout !== 'none'
 }
 
-// 是否可改文案：有文案版式且已有无字底图
-export function canEditCopy(item: EcomSetItem): boolean {
-  return hasCopy(item) && Boolean(item.base_url) && !isItemBusy(item)
+// 套图是否处于「不要文字（纯图）」模式
+export function isNoTextSet(set: Pick<EcomSet, 'language' | 'no_text' | 'styled'> | null | undefined): boolean {
+  if (!set) return false
+  return Boolean(set.no_text || set.styled?.no_text || set.language === 'none')
+}
+
+// 该槽位是否属于纯文字信息屏（信息屏、成分图、丝巾尺寸规格图）
+export function isTextOnlySlot(slot: { key: string; ref?: string }): boolean {
+  return slot.ref === 'info' || slot.ref === 'ingredients' || slot.key === 'scarf_size'
+}
+
+// 纯图模式过滤掉纯文字信息屏槽位；若过滤后为空则保留原选
+export function filterVisualSlots(
+  picked: string[],
+  categorySlots: { key: string; ref?: string }[],
+): string[] {
+  const byKey = new Map(categorySlots.map((s) => [s.key, s]))
+  const kept = picked.filter((key) => {
+    const slot = byKey.get(key)
+    return !slot || !isTextOnlySlot(slot)
+  })
+  return kept.length ? kept : picked
+}
+
+// 该成图是否为固有信息屏（即使纯图模式下仍按信息屏排版）
+export function isInherentTextItem(item: Pick<EcomSetItem, 'layout' | 'slot'>): boolean {
+  return item.layout === 'info' || item.layout === 'size_spec' || item.slot === 'scarf_size'
+}
+
+// 是否可改文案：有文案版式、已有底图、非生成中，且未处于纯图模式（信息屏除外）
+export function canEditCopy(item: EcomSetItem, set?: Pick<EcomSet, 'language' | 'no_text' | 'styled'> | null): boolean {
+  if (!hasCopy(item) || !item.base_url || isItemBusy(item)) return false
+  if (isNoTextSet(set) && !isInherentTextItem(item)) return false
+  return true
 }
 
 // 去空格、去空行、截断到最多 3 条

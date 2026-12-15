@@ -233,6 +233,26 @@ TOOL_HAND_PREFIX = ("参考图是商品：画一只成年人的手稳稳握住�
                     "工具朝向与参考图完全一致、不要左右镜像：参考图里朝向镜头的是哪一侧（如铭牌一侧），画面里也必须是这一侧朝向镜头，"
                     "机头/夹头指向与参考图相同的方向，作业对象放在机头所指的那一侧")
 BLANK_HINT = {"top": "画面上方约 30% 是干净的背景留白，用于排版文字", "bottom": "画面下方约 25% 是干净的留白，用于排版文字"}
+NO_TEXT_COMPOSITION = (
+    "纯视觉满画幅商业摄影，主体居中或自然平衡构图，不需要为后期排版文字预留空白区域；"
+    "画面中严禁出现任何文字、标题、字幕、标语、价格标签或水印"
+)
+# 纯图模式下从槽位描述中去掉「留出文字区」的构图约束
+_TEXT_SPACE_REPLACEMENTS = (
+    ("人物偏右，画面左上留出竖排文字的干净空间", "人物自然居中平衡构图"),
+    ("鞋在画面下半部，上方留出干净背景放文字", "鞋为主体自然平衡构图"),
+    ("人物偏下，头顶上方留出干净背景放文字", "人物自然平衡构图"),
+    ("下半部为丝巾，上部留出浅色留白", "丝巾饱满铺满画面"),
+    ("上部留出浅色留白", "主体饱满构图"),
+)
+
+
+def strip_text_space_hint(prompt: str) -> str:
+    """纯图模式：移除槽位模板里的文字留白要求，避免无字图顶部或左上角空荡荡。"""
+    out = prompt or ""
+    for old, new in _TEXT_SPACE_REPLACEMENTS:
+        out = out.replace(old, new)
+    return out
 
 
 def scene_of(info: dict | None, *, with_props: bool = True) -> str:
@@ -249,29 +269,37 @@ REAL_HINT = ("商品设计图后面的一张是实物照片：商品在真实光
 
 def build_prompt(category: str, *, slot_prompt: str, scene: str, ref: str, size: str | None,
                  material: str | None, has_fabric: bool, has_real: bool = False, scene_card: str = "",
-                 blank: str = "none", shot: str = "", elements: str = "", dims: dict | None = None) -> str:
+                 blank: str = "none", shot: str = "", elements: str = "", dims: dict | None = None,
+                 no_text: bool = False) -> str:
     """拼装底图提示词。scene 为本张画面描述；场景卡描述由 scene_card 传入（标品与纯商品槽位使用）。
 
     dims：商品实际尺寸（厘米），有时追加比例约束，让道具、手、模特与商品按真实大小搭配。
+    no_text：纯图模式，移除留白文字区要求并明确禁止画面文字。
     """
     from app.services.ecom_set.dims import scale_note
 
+    if no_text:
+        slot_prompt = strip_text_space_hint(slot_prompt)
+        blank = "none"
     scale = scale_note(dims, ref=ref) if category != "scarf" else ""
     if category in COMPOSITE_IDS:
         text = build_goods_prompt(slot_prompt=slot_prompt, scene=scene, ref=ref, scene_card=scene_card,
-                                  blank=blank, material=material, shot=shot, elements=elements, category=category)
+                                  blank=blank, material=material, shot=shot, elements=elements, category=category,
+                                  no_text=no_text)
         return f"{text}。{scale}" if scale else text
     if elements and ref == "product":
         scene_card = "。".join(x for x in (scene_card, elements) if x)
     if category == "scarf":
-        text = scarf_mod.build_prompt(slot_prompt=slot_prompt, scene=scene, ref=ref, size=size, material=material)
+        text = scarf_mod.build_prompt(slot_prompt=slot_prompt, scene=scene, ref=ref, size=size, material=material,
+                                      no_text=no_text)
     else:
         cat = GENERIC[category]
         _, texture, look = cat.materials[normalize_material(category, material)]
         prefix = GENERIC_MODEL_PREFIX if ref == "model" else GENERIC_PRODUCT_PREFIX
         # 纯商品槽位跟随场景卡；模特槽位沿用各自的拍摄地点
         card = scene_card if ref == "product" else ""
-        parts = [prefix, slot_prompt, card, scene, look if ref == "model" else "", f"材质：{texture}", GENERIC_LOCK]
+        parts = [prefix, slot_prompt, card, scene, look if ref == "model" else "", f"材质：{texture}",
+                 NO_TEXT_COMPOSITION if no_text else "", GENERIC_LOCK]
         text = "。".join(p.strip("。 ") for p in parts if p and p.strip())
     if scale:
         text = f"{text}。{scale}"
@@ -281,23 +309,25 @@ def build_prompt(category: str, *, slot_prompt: str, scene: str, ref: str, size:
 
 
 def build_goods_prompt(*, slot_prompt: str, scene: str, ref: str, scene_card: str, blank: str,
-                       material: str | None, shot: str = "", elements: str = "", category: str = "goods") -> str:
+                       material: str | None, shot: str = "", elements: str = "", category: str = "goods",
+                       no_text: bool = False) -> str:
     """标品底图提示词：合成槽位围绕已摆好的商品搭景；质地槽位只拍内容物；手持槽位按商品参考图画手握商品。
 
     shot：本张镜头构图描述；elements：本张画面元素（来自元素库，每张不同）；category：goods / tool。
     """
+    blank_text = NO_TEXT_COMPOSITION if no_text else BLANK_HINT.get(blank, "")
     if ref == "texture":
-        parts = [TEXTURE_PREFIX, slot_prompt, scene, scene_card, elements, BLANK_HINT.get(blank, ""), COMPOSITE_LOCK]
+        parts = [TEXTURE_PREFIX, slot_prompt, scene, scene_card, elements, blank_text, COMPOSITE_LOCK]
     elif ref == "hand":
         prefix = TOOL_HAND_PREFIX if category == "tool" else HAND_PREFIX
-        parts = [prefix, slot_prompt, scene_card, elements, scene, BLANK_HINT.get(blank, ""), COMPOSITE_LOCK]
+        parts = [prefix, slot_prompt, scene_card, elements, scene, blank_text, COMPOSITE_LOCK]
     else:
         cat = GENERIC[category if category in COMPOSITE_IDS else "goods"]
         _, form, _ = cat.materials[normalize_material(cat.id, material)]
         lay = "；本张商品平放在台面上" if "平放" in shot else ""
         orient = TOOL_ORIENT if category == "tool" else ""
         parts = [COMPOSITE_PREFIX, orient, f"商品摆放：{form}{lay}", slot_prompt, shot, scene_card, elements, scene,
-                 BLANK_HINT.get(blank, ""), COMPOSITE_LOCK]
+                 blank_text, COMPOSITE_LOCK]
     return "。".join(p.strip("。 ") for p in parts if p and p.strip())
 
 

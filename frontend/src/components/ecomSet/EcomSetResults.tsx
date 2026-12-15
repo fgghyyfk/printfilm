@@ -103,6 +103,7 @@ export default function EcomSetResults(props: Props) {
 
 /** 单张成图卡片：图片区三态 + 操作按钮 */
 function ResultCard({
+  set,
   item,
   pending,
   onPreview,
@@ -173,7 +174,7 @@ function ResultCard({
             </Button>
           ) : (
             <>
-              {canEditCopy(item) ? (
+              {canEditCopy(item, set) ? (
                 <Button variant="outline" size="sm" disabled={pending} onClick={() => onEditCopy(item)}>
                   <Pencil size={14} aria-hidden />
                   {t('ecomSet.result.editCopy')}

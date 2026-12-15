@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import type { EcomSet, EcomSetItem } from '../../api/ecomSet'
 import { useI18n } from '../../i18n'
-import { ecomSetTotalFen, formatFen, hasCopy, isPlanDirty, titleLimitOf, ecomSlotLabel } from '../../lib/ecomSet'
+import { ecomSetTotalFen, formatFen, hasCopy, isInherentTextItem, isNoTextSet, isPlanDirty, titleLimitOf, ecomSlotLabel } from '../../lib/ecomSet'
 import BillingErrorNotice from '../billing/BillingErrorNotice'
 import Button from '../ui/Button'
 import EcomSetCopyFields from './EcomSetCopyFields'
@@ -10,7 +10,7 @@ import EcomSetWarnings from './EcomSetWarnings'
 import ItemLayoutEditor from './ItemLayoutEditor'
 
 /** 当前进行中的方案操作 */
-export type EcomPlanBusy = 'save' | 'generate' | null
+export type EcomPlanBusy = 'save' | 'generate' | 'text' | null
 
 type Props = {
   set: EcomSet
@@ -20,18 +20,22 @@ type Props = {
   onSave: (items: EcomSetItem[]) => void
   onGenerate: (items: EcomSetItem[], dirty: boolean) => void
   onReplan: () => void
+  /** 切换整套图是否叠加文字（免费，仅在非 language=none 时显示） */
+  onToggleNoText?: (nextNoText: boolean) => void
   /** 镜头库（来自 /options） */
   shots?: { key: string; name: string }[]
 }
 
 /** 第②步：方案卡片网格，可改画面与文案，保存 / 确认生成 / 重新规划 */
-export default function EcomSetPlan({ set, billingEnabled, busy, error, onSave, onGenerate, onReplan, shots = [] }: Props) {
+export default function EcomSetPlan({ set, billingEnabled, busy, error, onSave, onGenerate, onReplan, onToggleNoText, shots = [] }: Props) {
   const { t } = useI18n()
   /* draft 编辑稿（父组件以 set 版本作 key 重置） */
   const [draft, setDraft] = useState<EcomSetItem[]>(() => set.items.map((item) => ({ ...item })))
   const [localError, setLocalError] = useState('')
   const dirty = isPlanDirty(set.items, draft)
   const total = formatFen(ecomSetTotalFen(set))
+  const noText = isNoTextSet(set)
+  const canToggleText = Boolean(onToggleNoText) && set.language !== 'none' && set.items.some((it) => hasCopy(it) && !isInherentTextItem(it))
 
   // 修改某张的字段
   function patchItem(idx: number, patch: Partial<EcomSetItem>) {
@@ -60,6 +64,14 @@ export default function EcomSetPlan({ set, billingEnabled, busy, error, onSave, 
           <p className="pf-muted">{t('ecomSet.plan.lead')}</p>
         </div>
         <div className="pf-ecom-actions">
+          {canToggleText ? (
+            <div className="pf-ecom-text-toggle" role="group" aria-label={t('ecomSet.plan.textToggleLabel')}>
+              <button type="button" className={!noText ? 'active' : ''} disabled={Boolean(busy)}
+                onClick={() => noText && onToggleNoText?.(false)}>{t('ecomSet.plan.withTextBtn')}</button>
+              <button type="button" className={noText ? 'active' : ''} disabled={Boolean(busy)}
+                onClick={() => !noText && onToggleNoText?.(true)}>{t('ecomSet.plan.noTextBtn')}</button>
+            </div>
+          ) : null}
           {dirty ? <span className="pf-badge run">{t('ecomSet.plan.unsaved')}</span> : null}
           <Button variant="text" size="sm" disabled={Boolean(busy)} onClick={onReplan}>
             {t('ecomSet.plan.replan')}
@@ -110,7 +122,11 @@ export default function EcomSetPlan({ set, billingEnabled, busy, error, onSave, 
             {item.shot || item.elements?.length ? <ItemLayoutEditor shot={item.shot || ''} elements={item.elements || []}
               shots={shots} pool={set.styled?.elements || []} disabled={Boolean(busy)}
               onChange={(next) => patchItem(item.idx, next)} /> : null}
-            {hasCopy(item) ? (
+            {!hasCopy(item) ? (
+              <p className="pf-muted pf-tool-panel-hint">{t('ecomSet.plan.noCopy')}</p>
+            ) : noText && !isInherentTextItem(item) ? (
+              <p className="pf-muted pf-tool-panel-hint">{t('ecomSet.plan.noTextActive')}</p>
+            ) : (
               <EcomSetCopyFields
                 language={set.language}
                 value={{ title: item.title, subtitle: item.subtitle, bullets: item.bullets, en: item.en || '' }}
@@ -118,8 +134,6 @@ export default function EcomSetPlan({ set, billingEnabled, busy, error, onSave, 
                 titleMax={titleLimitOf(item.slot)}
                 onChange={(copy) => patchItem(item.idx, copy)}
               />
-            ) : (
-              <p className="pf-muted pf-tool-panel-hint">{t('ecomSet.plan.noCopy')}</p>
             )}
           </article>
         ))}

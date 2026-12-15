@@ -60,6 +60,8 @@ export interface EcomSet {
   project_id: number | null
   /** 翻译来源套图，原始套图为 null */
   source_set_id: number | null
+  /** 是否开启「不要文字（纯图）」模式 */
+  no_text?: boolean
   created_at: string
   /** general 通用商品；scarf 丝巾详情页 */
   category?: string

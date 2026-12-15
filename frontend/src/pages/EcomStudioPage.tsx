@@ -18,7 +18,7 @@ import { getEcomProduct, type EcomDims, type EcomProduct } from '../api/ecomProd
 import DimsInput from '../components/ecomStudio/DimsInput'
 import { dimsShort, hasDims, usesDims } from '../lib/ecomDims'
 import { resolveToolMediaUrl } from '../api/tools'
-import { formatFen, parseSetId, reconcileColorIndex } from '../lib/ecomSet'
+import { filterVisualSlots, formatFen, parseSetId, reconcileColorIndex } from '../lib/ecomSet'
 import { defaultSceneIndustry, loadScenePref, saveScenePref } from '../lib/ecomScenePrefs'
 import { useGenerationText } from '../lib/generationMedia'
 import '../styles/tools-base.css'
@@ -86,7 +86,10 @@ export default function EcomStudioPage() {
     setProduct(p); setColorIndex(ci)
     if (p.id !== product?.id) setDims(p.dims || {})
     const cat = categories.find((c) => c.id === p.category)
-    if (cat && (changed || !slots.length)) setSlots(cat.compositions[String(cat.default_count)] || [])
+    if (cat && (changed || !slots.length)) {
+      const defaults = cat.compositions[String(cat.default_count)] || []
+      setSlots(noText ? filterVisualSlots(defaults, cat.slots) : defaults)
+    }
     if (changed || !industry) {
       const pref = loadScenePref(p.category)
       setIndustry(defaultSceneIndustry(p.category, industries, options?.category_industry))
@@ -145,6 +148,12 @@ export default function EcomStudioPage() {
   const lastStep = stepKeys.length - 1
   const canNext = { product: Boolean(product), scene: true, model: !needsModel || Boolean(modelId), slots: slots.length > 0, confirm: true }[stepKey]
 
+  // 切换是否加文字：开启「不要文字」时自动去掉纯文字信息屏，保证只要纯图
+  function toggleNoText(next: boolean) {
+    setNoText(next)
+    if (next && category) setSlots((prev) => filterVisualSlots(prev, category.slots))
+  }
+
   // 生成方案并进入套图页
   async function submit() {
     if (!product || !category) return
@@ -197,7 +206,7 @@ export default function EcomStudioPage() {
                 value={elements} onChange={setElements} /> : null}
               {stepKey === 'model' ? <ModelStep modelId={modelId} onPick={setModelId} imageFen={options.image_fen} billing={options.billing_enabled} /> : null}
               {stepKey === 'slots' && category ? <SlotStep category={category} frames={options.frames || []} frame={frame} slots={slots} onFrame={setFrame} onSlots={setSlots}
-                engines={engines} engine={engine} onEngine={setEngine} /> : null}
+                noText={noText} onNoText={toggleNoText} engines={engines} engine={engine} onEngine={setEngine} /> : null}
               {stepKey === 'confirm' && product && category ? <div className="pf-tool-panel pf-es-confirm">
                 <div className="pf-es-summary">
                   <img src={resolveToolMediaUrl(product.colors[colorIndex]?.image_url)} alt="" />
@@ -205,6 +214,7 @@ export default function EcomStudioPage() {
                     <dt>{text('商品', 'Product')}</dt><dd>{product.name} · {product.colors[colorIndex]?.name} · {[category.name, product.material_label, product.size].filter(Boolean).join(' · ')}</dd>
                     <dt>{text('场景', 'Scene')}</dt><dd>{scene ? scene.name || scene.key : text('不指定（按品类默认画面）', 'Category default')}</dd>
                     <dt>{text('画幅', 'Format')}</dt><dd>{options.frames?.find((f) => f.id === frame)?.name}</dd>
+                    <dt>{text('图上文字', 'Text')}</dt><dd>{noText ? text('不要文字（只要纯图）', 'No text (images only)') : text('加标题和卖点', 'With text')}</dd>
                     {withDims && hasDims(dims) ? <><dt>{text('尺寸', 'Size')}</dt><dd>{dimsShort(dims)}</dd></> : null}
                     <dt>{text('张数', 'Images')}</dt><dd>{text(`${slots.length} 张（${slots.length - billable} 张免费）`, `${slots.length}`)}</dd>
                     {usesModel ? <><dt>{text('模特', 'Model')}</dt><dd>{needsModel ? text('已选', 'Selected') : text('不需要', 'Not needed')}</dd></> : null}
@@ -234,11 +244,11 @@ export default function EcomStudioPage() {
                 </div> : null}
                 <div className="pf-tool-field"><span>{text('图上文字', 'Text on images')}</span>
                   <div className="pf-tool-chips">
-                    <button type="button" className={!noText ? 'active' : ''} onClick={() => setNoText(false)}>{text('加标题和卖点', 'With text')}</button>
-                    <button type="button" className={noText ? 'active' : ''} onClick={() => setNoText(true)}>{text('不加文字（纯画面）', 'No text')}</button>
+                    <button type="button" className={!noText ? 'active' : ''} onClick={() => toggleNoText(false)}>{text('加标题和卖点', 'With text')}</button>
+                    <button type="button" className={noText ? 'active' : ''} onClick={() => toggleNoText(true)}>{text('不要文字（只要纯图）', 'No text (images only)')}</button>
                   </div>
-                  <span className="pf-muted">{noText ? text('画面铺满不留文字区；信息屏、尺寸图照常排字。出图后也能在套图页切回加文字。', 'Full-bleed images; info screens keep their text.')
-                    : text('出图后可在套图页随时改成「不加文字」，不用重新生成。', 'You can switch to no-text later for free.')}</span>
+                  <span className="pf-muted">{noText ? text('纯图模式：画面铺满不留文字区、不排标题与卖点，已自动跳过纯文字信息屏。出图后也能免费切回加文字。', 'Pure images: full-bleed visuals with no text overlay. You can switch back to text later for free.')
+                    : text('出图后可在套图页随时一键切换「不要文字（纯图）」，不用重新生成。', 'You can switch to no-text anytime for free.')}</span>
                 </div>
                 <label className="pf-tool-field"><span>{text('这次想强调的卖点（选填）', 'Extra notes (optional)')}</span>
                   <textarea rows={2} maxLength={300} value={notes} placeholder={text('留空则用商品资料里的成分与卖点', 'Defaults to product notes')} onChange={(e) => setNotes(e.target.value)} />

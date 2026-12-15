@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Loader2, Palette, Rows3, Type } from 'lucide-react'
 import { downloadEcomSetLong, recolorEcomSet, setEcomSetTypeStyle, type EcomSet } from '../../api/ecomSet'
 import { getEcomProduct, type EcomProduct } from '../../api/ecomProducts'
-import { canDownloadSet, defaultZipName } from '../../lib/ecomSet'
+import { canDownloadSet, defaultZipName, isNoTextSet } from '../../lib/ecomSet'
 import { useGenerationText } from '../../lib/generationMedia'
 import Button from '../ui/Button'
 
@@ -12,11 +12,11 @@ type Props = {
   onError: (message: string) => void
   /** 字体风格选项（来自 /options）；为空时不显示切换 */
   typeStyles?: { id: string; name: string; hint: string }[]
-  /** 切换字体后整套图更新 */
+  /** 切换字体或纯图模式后整套图更新 */
   onUpdated?: (next: EcomSet) => void
 }
 
-/** 套图结果的额外操作：切换字体风格（免费重排字）、下载详情长图；从商品库建的套图可「同款换色」 */
+/** 套图结果的额外操作：一键切换不要文字（纯图）/ 加文字、字体风格、下载详情长图；商品库套图可同款换色 */
 export default function EcomSetExtras({ set, onOpenSet, onError, typeStyles, onUpdated }: Props) {
   const text = useGenerationText()
   const productId = set.styled?.product_id || null
@@ -47,7 +47,7 @@ export default function EcomSetExtras({ set, onOpenSet, onError, typeStyles, onU
     finally { setBusy('') }
   }
 
-  // 切换字体风格：已出图的全部重新排字
+  // 切换字体风格或纯图模式：已出图的全部重新排字（免费）
   async function switchType(id: string) {
     setBusy('type')
     try { const next = await setEcomSetTypeStyle(set.id, id); onUpdated?.(next) }
@@ -56,15 +56,27 @@ export default function EcomSetExtras({ set, onOpenSet, onError, typeStyles, onU
   }
 
   const current = set.styled?.color_index ?? 0
-  const typeStyle = set.styled?.no_text ? 'none' : set.styled?.type_style || 'bold'
-  const showType = Boolean(set.styled && typeStyles?.length && set.items.some((it) => it.final_url && it.layout !== 'none'))
+  const noText = isNoTextSet(set)
+  const fontStyle = set.styled?.type_style || 'bold'
+  const fontStyles = (typeStyles || []).filter((x) => x.id !== 'none')
+  const hasToggleable = set.language !== 'none' && set.items.some((it) => it.final_url && it.layout !== 'none')
+  const showFont = Boolean(set.styled && fontStyles.length && hasToggleable && !noText)
   const others = (product?.colors || []).map((c, i) => ({ ...c, i })).filter((c) => c.i !== current)
+  const busyOrGen = !!busy || set.status === 'generating'
   return <>
-    {showType ? <label className="pf-es-type" title={typeStyles?.find((x) => x.id === typeStyle)?.hint}>
+    {hasToggleable ? <div className="pf-ecom-text-toggle" role="group" aria-label={text('图上文字', 'Text on images')}>
+      <button type="button" className={!noText ? 'active' : ''} disabled={busyOrGen}
+        onClick={() => noText && void switchType(fontStyle)}>{text('加文字', 'With text')}</button>
+      <button type="button" className={noText ? 'active' : ''} disabled={busyOrGen}
+        onClick={() => !noText && void switchType('none')}>
+        {busy === 'type' ? <Loader2 size={12} className="pf-tool-spin" /> : null}{text('不要文字（纯图）', 'No text')}
+      </button>
+    </div> : null}
+    {showFont ? <label className="pf-es-type" title={fontStyles.find((x) => x.id === fontStyle)?.hint}>
       {busy === 'type' ? <Loader2 size={14} className="pf-tool-spin" /> : <Type size={14} />}
-      <select value={typeStyle} disabled={!!busy || set.status === 'generating'} aria-label={text('字体风格', 'Type style')}
+      <select value={fontStyle} disabled={busyOrGen} aria-label={text('字体风格', 'Type style')}
         onChange={(e) => void switchType(e.target.value)}>
-        {typeStyles?.map((x) => <option key={x.id} value={x.id}>{x.id === 'none' ? text(x.name, 'No text') : text(`字体：${x.name}`, x.name)}</option>)}
+        {fontStyles.map((x) => <option key={x.id} value={x.id}>{text(`字体：${x.name}`, x.name)}</option>)}
       </select>
     </label> : null}
     {others.map((c) => <Button key={c.i} variant="text" size="sm" disabled={!!busy} onClick={() => void recolor(c.i)}>

@@ -13,8 +13,9 @@ export function translationProgress(items: readonly { status: string; result_url
   return { finished: downloadable + skipped, downloadable, skipped }
 }
 
-/** 完整成功的套图有底图与文案时，才显示翻译入口。 */
-export function canTranslateSet(set: { status: string; items: readonly { status: string; base_url: string | null; title: string; subtitle: string; bullets: string[] }[] }): boolean {
+/** 完整成功的套图有底图与文案，且未开启纯图模式时，才显示翻译入口。 */
+export function canTranslateSet(set: { status: string; language?: string; no_text?: boolean; styled?: { no_text?: boolean } | null; items: readonly { status: string; base_url: string | null; title: string; subtitle: string; bullets: string[] }[] }): boolean {
+  if (set.no_text || set.styled?.no_text || set.language === 'none') return false
   return set.status === 'done' && set.items.length > 0
     && set.items.every((item) => item.status === 'succeeded' && item.base_url)
     && set.items.some((item) => item.title.trim() || item.subtitle.trim() || item.bullets.some((text) => text.trim()))

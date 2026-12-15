@@ -10,6 +10,7 @@ import {
   regenerateEcomSetItem,
   addEcomSetElements,
   saveEcomSetPlan,
+  setEcomSetTypeStyle,
   updateEcomSetItemCopy,
   type EcomSet,
   type EcomSetCopyPatch,
@@ -208,6 +209,21 @@ function EcomSetWorkspace() {
     }
   }
 
+  // ② 方案阶段切换是否加文字（同步更新留白区，免费）
+  async function onTogglePlanNoText(nextNoText: boolean) {
+    if (!set) return
+    setPlanBusy('text')
+    setActionError('')
+    try {
+      const targetStyle = nextNoText ? 'none' : (set.styled?.type_style || 'bold')
+      commitSet(await setEcomSetTypeStyle(set.id, targetStyle))
+    } catch (err) {
+      failWith(err, setActionError)
+    } finally {
+      setPlanBusy(null)
+    }
+  }
+
   // ② 保存方案修改
   async function onSavePlan(items: EcomSetItem[]) {
     if (!set) return
@@ -269,7 +285,7 @@ function EcomSetWorkspace() {
     }
     backToForm({ name: set.name, platform: set.platform, style: set.style, count: set.count,
       slots: set.items.map((item) => item.slot), language: set.language, clarity: set.clarity,
-      ...(set.category === 'scarf' && set.scarf ? { category: 'scarf' as const, scarfSize: set.scarf.size, scarfMaterial: set.scarf.material, modelAssetId: set.scarf.model_asset_id } : {}) })
+      ...(set.category === 'scarf' && set.scarf ? { category: 'scarf' as const, scarfSize: set.scarf.size, scarfMaterial: set.scarf.material, modelAssetId: set.scarf.model_asset_id, noText: Boolean(set.no_text || set.styled?.no_text) } : {}) })
   }
 
   // ③ 失败单张直接重试（收费时确认）
@@ -381,6 +397,7 @@ function EcomSetWorkspace() {
           onSave={onSavePlan}
           onGenerate={onGenerate}
           onReplan={onReplan}
+          onToggleNoText={onTogglePlanNoText}
           shots={options?.shots}
         />
       )

@@ -86,10 +86,14 @@ def build_plan_user_text(
 
 
 # 拼装一张底图的生图提示词（画面描述再过一遍极限词兜底，防止上游漏网）
-def build_scene_prompt(*, slot: Slot, scene: str, style: str, blank: str) -> str:
+def build_scene_prompt(*, slot: Slot, scene: str, style: str, blank: str, no_text: bool = False) -> str:
     _, style_prompt = STYLES[normalize_style(style)]
     clean_scene, _ = sanitize_scene(scene)
-    parts = [slot.prompt, clean_scene, style_prompt, BLANK_HINT.get(blank, ""), LOCK_SUFFIX]
+    blank_text = (
+        "纯视觉满画幅构图，不要为文字预留空白区域，画面中严禁出现任何文字、标语或水印"
+        if no_text else BLANK_HINT.get(blank, "")
+    )
+    parts = [slot.prompt, clean_scene, style_prompt, blank_text, LOCK_SUFFIX]
     return "。".join(p.strip("。 ") for p in parts if p and p.strip())
 
 

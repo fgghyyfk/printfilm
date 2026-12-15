@@ -30,6 +30,7 @@
 .pf-es-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
 .pf-es-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.7rem; }
 .pf-es-slot { position: relative; display: grid; gap: 0.25rem; padding: 0.4rem; border: 1px solid var(--pf-line); border-radius: var(--pf-radius); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; opacity: 0.7; }
+.pf-es-slot.is-text-slot:not(.active) { opacity: 0.45; border-style: dashed; }
 .pf-es-slot.active { opacity: 1; border-color: var(--pf-accent, var(--pf-lime)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-accent, var(--pf-lime)) 25%, transparent); }
 .pf-es-slot img, .pf-es-slot-ph { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; background: var(--pf-bg); }
 .pf-es-slot-ph { display: grid; place-items: center; color: var(--pf-muted, #999); }

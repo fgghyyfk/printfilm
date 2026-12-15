@@ -157,3 +157,91 @@ def test_hand_note_grip_by_size():
 def test_reference_always_has_times():
     """参照物比例小于 1 时也写「倍」。"""
     assert dims.reference({"h": 4}).endswith("倍")
+
+
+def test_no_text_prompts_strip_text_space_and_add_full_bleed():
+    """纯图模式：剥离槽位中的文字留白要求并追加满画幅禁字提示。"""
+    from app.services.ecom_set import presets, prompts as prompts_mod
+
+    scarf_p = categories.build_prompt(
+        "scarf", slot_prompt=presets.SLOTS["scarf_cover"].prompt, scene="窗边柔光",
+        ref="model", size="88", material="silk", has_fabric=False, no_text=True,
+    )
+    assert "留出竖排文字" not in scarf_p and "满画幅" in scarf_p and "严禁在画面中生成任何文字" in scarf_p
+
+    apparel_p = categories.build_prompt(
+        "apparel", slot_prompt=presets.SLOTS["apparel_cover"].prompt, scene="室内自然光",
+        ref="model", size=None, material="silk", has_fabric=False, no_text=True,
+    )
+    assert "留出竖排文字" not in apparel_p and "不需要为后期排版文字预留空白区域" in apparel_p
+
+    goods_p = categories.build_prompt(
+        "goods", slot_prompt=presets.SLOTS["goods_cover"].prompt, scene="大理石台面",
+        ref="composite", size=None, material="tube", has_fabric=False, blank="top", no_text=True,
+    )
+    assert "用于排版文字" not in goods_p and "不需要为后期排版文字预留空白区域" in goods_p
+
+    gen_p = prompts_mod.build_scene_prompt(
+        slot=presets.SLOTS["main_scene"], scene="木质桌面", style="minimal", blank="top", no_text=True,
+    )
+    assert "用于后期排版文字" not in gen_p and "严禁出现任何文字" in gen_p
+
+
+def test_no_text_flat_and_crop_render_pure_images(tmp_path):
+    """纯图模式：平铺原图与纹样细节裁切图不绘制底部文字条。"""
+    from app.services.ecom_set import scarf as scarf_mod
+
+    product = tmp_path / "scarf.jpg"
+    Image.new("RGB", (800, 800), (210, 180, 150)).save(product)
+    copy = {"title": "纹样细节", "subtitle": "真丝斜纹 88cm"}
+
+    crop_plain = scarf_mod.render_crop(product, tmp_path / "crop_plain.jpg", copy=copy, size=(600, 800), no_text=True)
+    crop_text = scarf_mod.render_crop(product, tmp_path / "crop_text.jpg", copy=copy, size=(600, 800), no_text=False)
+    # 纯图满画幅铺满，底部 15% 与纯色原图颜色一致（不含白纸底与深色字）；有文字版底部会绘制深色标题
+    bottom_plain = np.asarray(Image.open(crop_plain).convert("L"))[680:, :]
+    bottom_text = np.asarray(Image.open(crop_text).convert("L"))[680:, :]
+    assert bottom_plain.std() < 3
+    assert bottom_text.std() > 10
+
+    flat_plain = scarf_mod.render_flat(product, tmp_path / "flat_plain.jpg", copy=copy, size=(600, 800), no_text=True)
+    flat_text = scarf_mod.render_flat(product, tmp_path / "flat_text.jpg", copy=copy, size=(600, 800), no_text=False)
+    # 有文字版在 y≈616..690 画深色标题，纯图版底部无字
+    fp = np.asarray(Image.open(flat_plain).convert("L"))
+    ft = np.asarray(Image.open(flat_text).convert("L"))
+    assert (ft[600:720, :] < 120).sum() > 200
+    assert (fp[600:720, :] < 120).sum() == 0
+
+
+async def test_planned_set_toggle_no_text_updates_blank_and_top_level_flag(db_session, monkeypatch, tmp_path):
+    """方案阶段切换纯图模式会同步更新待生成槽位的留白区，且通用商品支持 no_text=True。"""
+    from app.config import get_settings
+    from app.services import storage
+    from app.services.ecom_set import service as svc
+    from tests.conftest import make_user
+
+    monkeypatch.setattr(get_settings(), "ark_mock", True)
+    monkeypatch.setattr(storage, "project_dir", lambda pid: tmp_path / f"p{pid}")
+    monkeypatch.setattr("app.services.ecom_set.jobs.public_url", lambda path: f"/static/test/{Path(path).name}")
+    monkeypatch.setattr("app.services.ecom_set.service.public_url", lambda path: f"/static/test/{Path(path).name}")
+    user = await make_user(db_session)
+    img_path = tmp_path / "prod.png"
+    _tube().save(img_path)
+
+    ecom = await svc.create_plan(
+        db_session, user, data=img_path.read_bytes(), filename="prod.png", name="随行保温杯",
+        platform="taobao", style="minimal", count=4, notes="", category="general", no_text=True,
+    )
+    out = svc.to_out(ecom, image_fen=95)
+    assert out["no_text"] is True
+    assert all(it.blank == "none" for it in ecom.items)
+
+    # 方案阶段切回加文字，应恢复各槽位留白区
+    with_text = await svc.set_type_style(db_session, user, ecom.id, "bold")
+    assert svc.to_out(with_text, image_fen=95)["no_text"] is False
+    by_slot = {it.slot: it for it in with_text.items}
+    assert by_slot["main_scene"].blank == "top" and by_slot["main_white"].blank == "none"
+
+    # 再切回不要文字，留白区清回 none
+    plain = await svc.set_type_style(db_session, user, ecom.id, "none")
+    assert svc.to_out(plain, image_fen=95)["no_text"] is True
+    assert all(it.blank == "none" for it in plain.items)

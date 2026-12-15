@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { ecomFormCategories, ecomReplanPath, ecomSetTotalFen, newlyAddedModelId, reconcileColorIndex } from '../src/lib/ecomSet.ts'
+import { canEditCopy, ecomFormCategories, ecomReplanPath, ecomSetTotalFen, filterVisualSlots, isNoTextSet, isTextOnlySlot, newlyAddedModelId, reconcileColorIndex } from '../src/lib/ecomSet.ts'
 import { lookupMessage } from '../src/i18n/lookup.ts'
 import { zhEcomSet } from '../src/i18n/locales/zh/ecomSet.ts'
 import { enEcomSet } from '../src/i18n/locales/en/ecomSet.ts'
@@ -40,6 +40,37 @@ test('颜色款增删后按原图找回当前颜色，原颜色已删除时回�
   assert.equal(reconcileColorIndex(colors, 2, [{ image_url: '/b' }, { image_url: '/c' }]), 1)
   assert.equal(reconcileColorIndex(colors, 0, [{ image_url: '/b' }, { image_url: '/c' }]), 0)
   assert.equal(reconcileColorIndex(colors, 1, colors), 1)
+})
+
+test('纯图模式：判定、过滤纯文字信息屏与隐藏普通图改文案按钮', () => {
+  assert.equal(isNoTextSet({ language: 'zh', no_text: true }), true)
+  assert.equal(isNoTextSet({ language: 'zh', styled: { no_text: true } }), true)
+  assert.equal(isNoTextSet({ language: 'none' }), true)
+  assert.equal(isNoTextSet({ language: 'zh', no_text: false, styled: { no_text: false } }), false)
+
+  const catSlots = [
+    { key: 'goods_cover', ref: 'composite' },
+    { key: 'goods_scene', ref: 'composite' },
+    { key: 'goods_info_points', ref: 'info' },
+    { key: 'goods_ingredients_photo', ref: 'ingredients' },
+    { key: 'scarf_size', ref: 'flat' },
+  ]
+  assert.equal(isTextOnlySlot(catSlots[2]), true)
+  assert.equal(isTextOnlySlot(catSlots[3]), true)
+  assert.equal(isTextOnlySlot(catSlots[4]), true)
+  assert.equal(isTextOnlySlot(catSlots[0]), false)
+  assert.deepEqual(
+    filterVisualSlots(['goods_cover', 'goods_info_points', 'goods_ingredients_photo', 'goods_scene'], catSlots),
+    ['goods_cover', 'goods_scene'],
+  )
+  // 若全选的都是文字屏，过滤不返回空数组
+  assert.deepEqual(filterVisualSlots(['goods_info_points'], catSlots), ['goods_info_points'])
+
+  const photoItem = { slot: 'goods_cover', layout: 'title_sub', base_url: '/a.jpg', status: 'succeeded' }
+  const infoItem = { slot: 'goods_info_points', layout: 'info', base_url: '/b.jpg', status: 'succeeded' }
+  assert.equal(canEditCopy(photoItem, { language: 'zh', no_text: false }), true)
+  assert.equal(canEditCopy(photoItem, { language: 'zh', no_text: true }), false)
+  assert.equal(canEditCopy(infoItem, { language: 'zh', no_text: true }), true)
 })
 
 test('套图组件引用的 ecomSet 文案键在中英文里都存在，且不引用其他命名空间的缺失键', () => {

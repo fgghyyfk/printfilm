@@ -28,6 +28,7 @@ from app.services.ecom_set.jobs import (
     refresh_set_status,
     render_final,
     set_dir,
+    type_style_of,
 )
 from app.services.ecom_set.planner import plan_set
 from app.services.ecom_set import categories
@@ -225,12 +226,15 @@ async def create_plan(
         db, user, domain="studio", task_type="ecom_set_plan", executor=_exec,
         payload={"count": count, "platform": platform}, commit=False,
     )
+    plan_doc = {"product": plan["product"], "warnings": plan["warnings"], "vision": plan["vision"]}
+    if no_text:
+        plan_doc["no_text"] = True
     ecom = EcomSet(
         user_id=user.id, status="planned", name=name, platform=platform, style=style, count=count,
         language=language, clarity=clarity,
         notes=clip(notes, 500), product_image_path=str(path),
         product_image_url=await asyncio.to_thread(public_url, path),
-        plan={"product": plan["product"], "warnings": plan["warnings"], "vision": plan["vision"]},
+        plan=plan_doc,
         plan_task_id=billing_task.id,
     )
     db.add(ecom)
@@ -238,7 +242,7 @@ async def create_plan(
     for idx, (slot, it) in enumerate(zip(slots, plan["items"], strict=True)):
         db.add(EcomSetItem(
             set_id=ecom.id, idx=idx, slot=slot.key, layout="none" if language == "none" else slot.layout,
-            ratio=gen_ratio(platform, slot.key), blank="none" if language == "none" else slot.blank,
+            ratio=gen_ratio(platform, slot.key), blank="none" if (language == "none" or no_text) else slot.blank,
             scene=it["scene"], copy_json=it["copy"], status="planned",
         ))
     await db.commit()
@@ -437,7 +441,11 @@ async def set_type_style(db: AsyncSession, user: User, set_id: int, type_style: 
         plan.update(patch)
     ecom.plan = plan
     for it in ecom.items:
-        if it.status == "succeeded" and it.base_path and Path(it.base_path).exists():
+        slot = SLOTS.get(it.slot)
+        if it.status == "planned" and slot is not None and slot.ref not in FREE_REFS | {"ingredients"}:
+            # 尚未生图时同步更新留白区：纯图模式满画幅，恢复加文字时按槽位预留文字区
+            it.blank = "none" if no_text else slot.blank
+        elif it.status == "succeeded" and it.base_path and Path(it.base_path).exists():
             _, it.final_url = await render_final(ecom, it, Path(it.base_path))
     await db.commit()
     return await get_set(db, user, set_id)
@@ -536,4 +544,5 @@ def to_out(ecom: EcomSet, *, image_fen: int) -> dict:
         "created_at": ecom.created_at.isoformat() if ecom.created_at else "",
         "project_id": ecom.project_id,
         "source_set_id": ecom.source_set_id,
+        "no_text": type_style_of(ecom) == "none" or ecom.language == "none",
     }

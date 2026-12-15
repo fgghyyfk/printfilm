@@ -87,6 +87,7 @@ class EcomSetOut(BaseModel):
     created_at: str
     project_id: int | None = None
     source_set_id: int | None = None
+    no_text: bool = False
     category: str = "general"
     scarf: EcomScarfOut | None = None
     styled: EcomScarfOut | None = None

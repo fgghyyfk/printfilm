@@ -11,7 +11,7 @@ import EcomSetParameters from './EcomSetParameters'
 import { useRefineSource } from './useRefineSource'
 
 /** 表单预填值（重新规划时沿用上次的品名/平台/风格/张数） */
-export type EcomSetFormInitial = Partial<Pick<EcomSetPlanPayload, 'name' | 'platform' | 'style' | 'count' | 'notes' | 'slots' | 'language' | 'clarity' | 'category' | 'scarfSize' | 'scarfMaterial' | 'modelAssetId'>>
+export type EcomSetFormInitial = Partial<Pick<EcomSetPlanPayload, 'name' | 'platform' | 'style' | 'count' | 'notes' | 'slots' | 'language' | 'clarity' | 'category' | 'scarfSize' | 'scarfMaterial' | 'modelAssetId' | 'noText'>>
 
 type Props = {
   options: EcomSetOptions
@@ -49,6 +49,7 @@ export default function EcomSetForm({ options, initial, busy, error, onSubmit }:
   const [scarfCount, setScarfCount] = useState(initial?.category === 'scarf' && initial.count ? initial.count : 8)
   const [models, setModels] = useState<ToolModel[] | null>(null)
   const [modelId, setModelId] = useState<number | null>(initial?.modelAssetId ?? null)
+  const [noText, setNoText] = useState(Boolean(initial?.noText))
   const [localError, setLocalError] = useState('')
   const isScarf = category === 'scarf'
 
@@ -109,7 +110,7 @@ export default function EcomSetForm({ options, initial, busy, error, onSubmit }:
     setLocalError('')
     onSubmit({ file: file || undefined, name: name.trim(), platform, style, count: isScarf ? scarfCount : count, notes: notes.trim(),
       language, clarity, category,
-      ...(isScarf ? { scarfSize, scarfMaterial, modelAssetId: modelId } : { slots }),
+      ...(isScarf ? { scarfSize, scarfMaterial, modelAssetId: modelId, noText } : { slots }),
       ...(!file && refined.source ? { source_job_id: refined.source.jobId, source_item_idx: refined.source.idx } : {}) })
   }
 
@@ -208,6 +209,14 @@ export default function EcomSetForm({ options, initial, busy, error, onSubmit }:
                 onClick={() => setScarfCount(n)}>{t('ecomSet.form.countUnit', { count: n })}</button>
             ))}
           </div>
+        </div>
+        <div className="pf-tool-field">
+          <span>{t('ecomSet.form.textMode')}</span>
+          <div className="pf-tool-chips">
+            <button type="button" disabled={busy} className={!noText ? 'active' : ''} onClick={() => setNoText(false)}>{t('ecomSet.form.withText')}</button>
+            <button type="button" disabled={busy} className={noText ? 'active' : ''} onClick={() => setNoText(true)}>{t('ecomSet.form.noText')}</button>
+          </div>
+          {noText ? <span className="pf-muted">{t('ecomSet.form.noTextHint')}</span> : null}
         </div>
       </> : <>
       <div className="pf-tool-field">

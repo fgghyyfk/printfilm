@@ -48,10 +48,13 @@ export default function EcomSetTranslate({ set, options, optionsError, onReloadO
     }
   }
 
+  const showTranslate = canTranslateSet(set)
+  if (!set.source_set_id && !showTranslate) return null
+
   return (
     <section className="pf-ecom-section">
       {set.source_set_id ? <p className="pf-muted">{t('ecomSet.translate.source', { id: set.source_set_id })} · <Link to={`/daihuo?id=${set.source_set_id}`}>{t('ecomSet.translate.sourceLink')}</Link></p> : null}
-      {canTranslateSet(set) ? <>
+      {showTranslate ? <>
         <h2>{t('ecomSet.translate.title')}</h2>
         <p className="pf-muted">{t('ecomSet.translate.hint')}</p>
         <div className="pf-job-params">

@@ -132,6 +132,7 @@ async def generate_base(db: AsyncSession, ecom: EcomSet, item: EcomSetItem) -> P
 
     slot = SLOTS[item.slot]
     scarf = scarf_info(ecom)
+    no_text = type_style_of(ecom) == "none" or ecom.language == "none"
     if scarf is not None:
         from app.services.ecom_set import categories
 
@@ -151,7 +152,8 @@ async def generate_base(db: AsyncSession, ecom: EcomSet, item: EcomSetItem) -> P
                                          ref=slot.ref, size=scarf.get("size"), material=scarf.get("material"),
                                          has_fabric=bool(fabric), has_real=bool(real),
                                          scene_card=categories.scene_of(scarf, with_props=not scarf.get("elements")),
-                                         blank=item.blank, elements=prompt_line(els), dims=scarf.get("dims"))
+                                         blank=item.blank, elements=prompt_line(els), dims=scarf.get("dims"),
+                                         no_text=no_text)
         refs = [scarf["model_url"], ecom.product_image_url] if slot.ref == "model" and scarf.get("model_url") \
             else [ecom.product_image_url]
         if slot.ref in {"product", "hand"}:
@@ -162,7 +164,7 @@ async def generate_base(db: AsyncSession, ecom: EcomSet, item: EcomSetItem) -> P
             refs.append(fabric)
     else:
         prompt = build_scene_prompt(slot=slot, scene=item.scene, style=ecom.style,
-                                    blank="none" if ecom.language == "none" else item.blank)
+                                    blank="none" if no_text else item.blank, no_text=no_text)
         refs = [ecom.product_image_url]
     result = await get_ark().gen_image(
         prompt,
@@ -214,11 +216,12 @@ async def generate_goods_base(db: AsyncSession, ecom: EcomSet, item: EcomSetItem
     spec = normalize_spec(((info.get("scene") or {}).get("spec")) or {})
     shot, els = item_layout(info, item)
     category = info.get("category") if categories.is_composite(info.get("category")) else "goods"
+    no_text = type_style_of(ecom) == "none" or ecom.language == "none"
     prompt = categories.build_prompt(category, slot_prompt=slot_for(category, item.slot).prompt, scene=item.scene, ref=slot.ref, size=None,
                                      material=info.get("material"), has_fabric=False,
                                      scene_card=categories.scene_of(info, with_props=not info.get("elements")),
                                      blank=item.blank, shot=f"{shot.prompt}（{shot.name}）" if shot else "",
-                                     elements=prompt_line(els), dims=info.get("dims"))
+                                     elements=prompt_line(els), dims=info.get("dims"), no_text=no_text)
     w, h = composite.COMPOSITE_SIZE.get(item.ratio, composite.COMPOSITE_SIZE["3:4"])
     paths = await _goods_cutout_paths(db, ecom, info, lineup=item.slot == "goods_lineup")
     use_composite = slot.ref == "composite" and bool(paths)
@@ -367,10 +370,11 @@ def render_flat_item(ecom: EcomSet, item: EcomSetItem) -> Path:
     product = Path(ecom.product_image_path)
     copy = item.copy_json or {}
     size = output_size(ecom.platform, item.slot)
+    no_text = type_style_of(ecom) == "none" or ecom.language == "none"
     if item.slot == "scarf_size":
         return scarf_mod.render_size_spec(product, out, size_id=(scarf_info(ecom) or {}).get("size"), copy=copy, size=size)
     if item.slot == "scarf_crop":
-        return scarf_mod.render_crop(product, out, copy=copy, size=size)
+        return scarf_mod.render_crop(product, out, copy=copy, size=size, no_text=no_text)
     if SLOTS[item.slot].ref == "info":
         from app.services.ecom_set.infoscreens import render_info
 
@@ -384,7 +388,7 @@ def render_flat_item(ecom: EcomSet, item: EcomSetItem) -> Path:
         cut = composite.load_cutout(product) if composite.has_alpha(product) else composite.flatten_white(product).convert("RGBA")
         composite.render_white(cut, size).save(out, "JPEG", quality=94)
         return out
-    return scarf_mod.render_flat(product, out, copy=copy, size=size)
+    return scarf_mod.render_flat(product, out, copy=copy, size=size, no_text=no_text)
 
 
 # 把底图排版成成图，返回 (本地路径, 对外 URL)
