@@ -78,7 +78,12 @@ export function formatYuan(fen: number): string {
 
 /** 报价明细一行文案，如「电影级精渲 · 约 208 秒 × ¥0.03/秒（30fps）· 含配音与 BGM」。 */
 export function describeQuote(q: ThreejsQuoteResponse, bgmMode: ThreejsBgmMode): string {
-  const engineLabel = q.render_engine === 'blender' ? '电影级精渲（Blender GPU）' : '标准版（Three.js）'
+  const engineLabel =
+    q.render_engine === 'blender_cycles'
+      ? '漫剧光追档（Cycles GPU）'
+      : q.render_engine === 'blender'
+        ? '电影级精渲（Blender GPU）'
+        : '标准版（Three.js）'
   const rate = `¥${(q.rate_fen_per_sec / 100).toFixed(2)}/秒`
   const fpsPart = q.fps_multiplier > 1 ? `（${q.fps}fps × ${q.fps_multiplier}）` : `（${q.fps}fps）`
   const extras = [q.tts_fen > 0 ? `平台配音约 ${formatYuan(q.tts_fen)}` : '含配音', bgmMode === 'none' ? '' : 'BGM']

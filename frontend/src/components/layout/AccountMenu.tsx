@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { Images, ListTodo, LogOut, Settings2, Store, UserRound, Wallet } from 'lucide-react'
+import { Images, ListTodo, LogOut, Settings2, Store, Terminal, UserRound, Wallet } from 'lucide-react'
 import type { User } from '../../api'
 import { useI18n } from '../../i18n'
 import { PERSONAL_NAV } from '../../lib/siteNavigation'
@@ -69,6 +69,7 @@ export default function AccountMenu({ user, open, marketplaceEnabled, onOpenChan
         <div className="pf-topbar-account-group" role="group" aria-label={t('nav.accountManagement')}>
           <span>{t('nav.accountManagement')}</span>
           <Link to="/settings" onClick={onNavigate}><Settings2 size={17} aria-hidden /><span>{t('nav.profile')}</span></Link>
+          <Link to="/cli" onClick={onNavigate}><Terminal size={17} aria-hidden /><span>{t('nav.cliKeys')}</span></Link>
           <Link to="/settings?tab=subscription" onClick={onNavigate}><Wallet size={17} aria-hidden /><span>{t('nav.balanceBilling')}</span></Link>
         </div>
       </nav>

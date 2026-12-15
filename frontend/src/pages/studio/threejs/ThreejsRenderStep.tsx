@@ -72,7 +72,7 @@ function renderButtonLabel(rendering: boolean, quote: ThreejsQuoteResponse | nul
   return '提交渲染导出成片 MP4'
 }
 
-/** 缺省双档位目录（兼容未返回 render_engines 的旧后端） */
+/** 缺省三档位目录（兼容未返回 render_engines 的旧后端） */
 const FALLBACK_ENGINES: ThreejsRenderEngineMeta[] = [
   {
     id: 'threejs',
@@ -88,6 +88,14 @@ const FALLBACK_ENGINES: ThreejsRenderEngineMeta[] = [
     badge: 'RTX 3090 光影',
     desc: 'EEVEE Next 物理光影、柔和阴影与次表面粘土质感',
     rate_fen_per_sec: 3,
+    available: false,
+  },
+  {
+    id: 'blender_cycles',
+    name: '漫剧光追档（Cycles GPU）',
+    badge: '皮克斯级光追',
+    desc: 'RTX 3090 Cycles 路径追踪 + AI 降噪 + 浅景深，自动挂载全彩 2K PBR 角色高模',
+    rate_fen_per_sec: 6,
     available: false,
   },
 ]
@@ -205,28 +213,29 @@ export default function ThreejsRenderStep(props: Props) {
             {engines.map((eng) => {
               const active = renderEngine === eng.id
               const disabled = !eng.available
+              const isGpu = eng.id === 'blender' || eng.id === 'blender_cycles'
               return (
                 <button
                   key={eng.id}
                   type="button"
                   disabled={disabled}
                   aria-pressed={active}
-                  className={`t3-engine-card ${active ? 'is-active' : ''} ${eng.id === 'blender' ? 'is-cinema' : ''}`}
+                  className={`t3-engine-card ${active ? 'is-active' : ''} ${isGpu ? 'is-cinema' : ''}`}
                   onClick={() => onRenderEngine(eng.id)}
                 >
                   <div className="t3-engine-head">
                     <strong>
-                      {eng.id === 'blender' && <Sparkles size={14} />}
+                      {isGpu && <Sparkles size={14} />}
                       {eng.name}
                     </strong>
                     <span className={`t3-engine-badge ${eng.available ? 'is-online' : 'is-offline'}`}>
-                      {eng.id === 'blender' ? (eng.available ? 'GPU 在线' : '节点离线') : eng.badge}
+                      {isGpu ? (eng.available ? (eng.id === 'blender_cycles' ? '光追在线' : 'GPU 在线') : '节点离线') : eng.badge}
                     </span>
                   </div>
                   <p className="t3-engine-desc">{eng.desc}</p>
                   <div className="t3-engine-price">
                     ¥{(eng.rate_fen_per_sec / 100).toFixed(2)} / 秒
-                    <small>{eng.id === 'blender' ? ' · 含配音与高亮字幕合成' : ' · 极速经济'}</small>
+                    <small>{eng.id === 'blender_cycles' ? ' · 皮克斯级光追 + 全彩高模' : (isGpu ? ' · 含配音与高亮字幕合成' : ' · 极速经济')}</small>
                   </div>
                 </button>
               )

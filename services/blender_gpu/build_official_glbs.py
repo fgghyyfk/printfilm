@@ -160,6 +160,69 @@ def build_brass_orrery_astrolabe():
     create_sphere("Part_08_OuterOrb", 0.15, (-0.72, -0.26, 1.54), ruby)
 
 
+def build_tangerine_hippo_chibi():
+    """多部件 Q 版橘子兽角色精模（软陶绒面 SSS + 头顶歪戴小橘子 + 焦糖短裤 + 翻白眼大眼睛）。"""
+    skin = make_pbr_mat("ChibiYellowClay", "#ffd257", roughness=0.58, coat=0.12, sss=0.36)
+    muzzle_mat = make_pbr_mat("ChibiOrangeMuzzle", "#ff9d1a", roughness=0.54, coat=0.14, sss=0.32)
+    shorts_mat = make_pbr_mat("ChibiShorts", "#d96b27", roughness=0.62, coat=0.08, sss=0.12)
+    tangerine = make_pbr_mat("TopTangerine", "#ff6d14", roughness=0.38, coat=0.35, sss=0.28)
+    leaf_mat = make_pbr_mat("TangerineLeaf", "#22c55e", roughness=0.45, coat=0.2, sss=0.18)
+    sclera_mat = make_pbr_mat("EyeSclera", "#ffffff", roughness=0.08, coat=0.95, sss=0.05)
+    pupil_mat = make_pbr_mat("EyePupil", "#2b1507", roughness=0.05, coat=1.0, sss=0.0)
+
+    # 主体圆润胖身（底部腰臀 + 上部头身自然融合）
+    belly = create_sphere("Part_01_BellyBody", 0.52, (0, 0, 0.56), skin)
+    belly.scale = (1.02, 0.94, 0.96)
+    bpy.ops.object.transform_apply(scale=True)
+
+    head = create_sphere("Part_02_HeadDome", 0.45, (0, 0, 1.04), skin)
+    head.scale = (1.04, 0.96, 1.0)
+    bpy.ops.object.transform_apply(scale=True)
+
+    # 暖橘色圆润大鼻吻
+    snout = create_sphere("Part_03_OrangeMuzzle", 0.30, (0, -0.34, 0.86), muzzle_mat)
+    snout.scale = (1.24, 0.68, 0.78)
+    bpy.ops.object.transform_apply(scale=True)
+
+    # 焦糖短裤 + 短脚
+    shorts = create_cyl("Part_04_CaramelShorts", 0.50, 0.34, (0, 0, 0.32), shorts_mat, verts=48, bevel=0.08)
+    shorts.scale = (1.02, 0.95, 1.0)
+    bpy.ops.object.transform_apply(scale=True)
+    for idx, x in enumerate((-0.18, 0.18)):
+        foot = create_sphere(f"Part_05_Foot_{idx + 1}", 0.12, (x, -0.04, 0.11), skin)
+        foot.scale = (1.0, 1.22, 0.78)
+        bpy.ops.object.transform_apply(scale=True)
+
+    # 短胖双手
+    for idx, x in enumerate((-0.48, 0.48)):
+        arm = create_sphere(f"Part_06_Arm_{idx + 1}", 0.12, (x, -0.05, 0.62), skin)
+        arm.scale = (0.76, 0.82, 1.48)
+        arm.rotation_euler = (0, math.radians(-18 if x < 0 else 18), 0)
+        bpy.ops.object.transform_apply(scale=True, rotation=True)
+
+    # 小圆耳
+    for idx, x in enumerate((-0.32, 0.32)):
+        ear = create_sphere(f"Part_07_Ear_{idx + 1}", 0.085, (x, 0.02, 1.38), skin)
+        ear.scale = (0.9, 0.72, 1.25)
+        bpy.ops.object.transform_apply(scale=True)
+
+    # 头顶歪戴小橘子 + 绿叶
+    fruit = create_sphere("Part_08_TopTangerine", 0.21, (0.12, -0.02, 1.48), tangerine)
+    fruit.scale = (1.16, 1.14, 0.72)
+    fruit.rotation_euler = (0, math.radians(14), 0)
+    bpy.ops.object.transform_apply(scale=True, rotation=True)
+    leaf = create_sphere("Part_09_TangerineLeaf", 0.06, (0.18, -0.02, 1.65), leaf_mat)
+    leaf.scale = (1.35, 0.65, 0.32)
+    bpy.ops.object.transform_apply(scale=True)
+
+    # 翻白眼大眼睛（眼珠朝左上偏移，还原参考图经典神态）
+    for idx, x in enumerate((-0.15, 0.16)):
+        eye = create_sphere(f"Part_10_EyeSclera_{idx + 1}", 0.115, (x, -0.38, 1.08), sclera_mat)
+        eye.scale = (0.95, 0.68, 1.05)
+        bpy.ops.object.transform_apply(scale=True)
+        create_sphere(f"Part_11_EyePupil_{idx + 1}", 0.062, (x - 0.032, -0.45, 1.125), pupil_mat)
+
+
 def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
@@ -173,6 +236,7 @@ def main() -> None:
         ("pro_camera_lens.glb", build_pro_camera_lens),
         ("anatomic_heart.glb", build_anatomic_heart),
         ("brass_orrery_astrolabe.glb", build_brass_orrery_astrolabe),
+        ("tangerine_hippo_chibi.glb", build_tangerine_hippo_chibi),
     ]
     for fname, fn in assets:
         reset_empty()

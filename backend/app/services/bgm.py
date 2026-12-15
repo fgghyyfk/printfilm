@@ -13,6 +13,7 @@ SHOT_BGM_MAX = 64
 
 # Map mood keywords → filename stems under static/bgm/
 _BGM_FILES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"喜剧|搞笑|办公室|幽默|职场|短剧|王总|橘子兽"), "office_comedy"),
     (re.compile(r"紧张|悬疑|压迫"), "tense"),
     (re.compile(r"温暖|人文|故事"), "warm"),
     (re.compile(r"赛博|电子|科技"), "tech"),

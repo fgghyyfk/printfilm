@@ -69,6 +69,8 @@ export const zhShell = {
     assets: '资产',
     pricing: '定价',
     math: '3D 案例馆',
+    cli: 'CLI / 智能体',
+    cliKeys: 'CLI 与 API 密钥',
     help: '帮助',
     helpCenter: '帮助中心',
     kaikou: '数字人口播',

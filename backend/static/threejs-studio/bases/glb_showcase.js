@@ -17,7 +17,7 @@ export async function createGlbShowcaseBase({ engine, config, theme }) {
   group.add(stage);
 
   const modelUrl = String(config.modelUrl || DEFAULT_MODEL_URL).trim() || DEFAULT_MODEL_URL;
-  const animMode = ['turntable', 'explode', 'floating_scan', 'hero_orbit'].includes(config.animationMode)
+  const animMode = ['turntable', 'explode', 'floating_scan', 'hero_orbit', 'chibi_idle'].includes(config.animationMode)
     ? config.animationMode
     : 'turntable';
   const modelName = String(config.modelName || 'Blender 精模 3D 展台');
@@ -91,14 +91,20 @@ export async function createGlbShowcaseBase({ engine, config, theme }) {
   modelPivot.position.y = 0.28;
   stage.add(modelPivot);
 
-  // 记录可爆炸拆分的子部件及其原始位置与展开向量
+  // 记录可爆炸拆分的子部件及其原始位置与展开向量，并兼容带骨骼/表情变形的 GLB 角色动画
   const parts = [];
   let loadedModel = null;
+  let mixer = null;
+  const morphMeshes = [];
 
   try {
     const loader = new GLTFLoader();
     const gltf = await loader.loadAsync(modelUrl);
     loadedModel = gltf.scene || gltf.scenes?.[0] || null;
+    if (loadedModel && Array.isArray(gltf.animations) && gltf.animations.length > 0) {
+      mixer = new THREE.AnimationMixer(loadedModel);
+      mixer.clipAction(gltf.animations[0]).play();
+    }
   } catch (err) {
     console.warn('[glb_showcase] load failed, using fallback:', modelUrl, err);
   }
@@ -116,11 +122,14 @@ export async function createGlbShowcaseBase({ engine, config, theme }) {
     modelPivot.add(loadedModel);
     modelPivot.updateMatrixWorld(true);
 
-    // 收集子网格用于爆炸视图动画，同时微调 PBR 环境反射强度
+    // 收集子网格用于爆炸视图动画，同时微调 PBR 环境反射强度与 BlendShape 列表
     const meshes = [];
     loadedModel.traverse((node) => {
       if (node.isMesh) {
         meshes.push(node);
+        if (node.morphTargetInfluences && node.morphTargetInfluences.length > 0) {
+          morphMeshes.push(node);
+        }
         const mats = Array.isArray(node.material) ? node.material : [node.material];
         mats.forEach((m) => {
           if (m && 'envMapIntensity' in m) m.envMapIntensity = 1.35;
@@ -165,10 +174,33 @@ export async function createGlbShowcaseBase({ engine, config, theme }) {
       engine.camera.lookAt(0, isPortrait ? 1.9 : 1.65, 0);
     }
 
+    if (mixer) {
+      mixer.setTime(t);
+    }
+    if (morphMeshes.length > 0) {
+      const talk = clamp(audio.talkEnergy ?? 0, 0, 1);
+      for (const m of morphMeshes) {
+        if (m.morphTargetInfluences.length > 0) m.morphTargetInfluences[0] = talk * 0.85;
+      }
+    }
+
     const pop = easeOutBack(clamp(localT / 0.65, 0, 1), 1.35);
-    modelPivot.scale.setScalar(Math.max(0.01, pop) * (1 + audio.beatEnergy * 0.04));
-    modelPivot.rotation.y = animMode === 'hero_orbit' ? t * 0.35 : t * 0.68;
-    modelPivot.position.y = 0.28 + Math.sin(t * 2.1) * 0.06;
+    if (animMode === 'chibi_idle') {
+      const squash = 1 + Math.sin(t * 3.0) * 0.03 + audio.talkEnergy * 0.04;
+      modelPivot.scale.set(
+        Math.max(0.01, pop) / Math.sqrt(squash),
+        Math.max(0.01, pop) * squash,
+        Math.max(0.01, pop) / Math.sqrt(squash),
+      );
+      modelPivot.rotation.y = Math.sin(t * 0.85) * 0.32;
+      modelPivot.rotation.z = Math.sin(t * 1.4) * 0.045;
+      modelPivot.position.y = 0.28 + Math.abs(Math.sin(t * 2.4)) * 0.05;
+    } else {
+      modelPivot.scale.setScalar(Math.max(0.01, pop) * (1 + audio.beatEnergy * 0.04));
+      modelPivot.rotation.y = animMode === 'hero_orbit' ? t * 0.35 : t * 0.68;
+      modelPivot.rotation.z = 0;
+      modelPivot.position.y = 0.28 + Math.sin(t * 2.1) * 0.06;
+    }
 
     // 多部件一键爆炸拆解动画（前段展开 → 中段展示内部结构 → 尾段平滑合拢）
     if (animMode === 'explode' && parts.length > 1) {

@@ -1,0 +1,314 @@
+原卡片 ID	原项目分组	原单元	候选知识点	原有练习数
+k.math.pospair	六年级数学	一 确定位置	有序数对	6
+k.math.posdir	六年级数学	一 确定位置	方向与距离	6
+k.math.scale	六年级数学	一 确定位置	比例尺	6
+k.math.fmulmean	六年级数学	二 分数乘法	分数乘法的意义	6
+k.math.recip	六年级数学	二 分数乘法	倒数	6
+k.math.fdiv	六年级数学	三 分数除法	分数除法的意义	6
+k.math.ratio	六年级数学	三 分数除法	比的意义	6
+k.math.ratioalloc	六年级数学	三 分数除法	按比例分配	6
+k.math.neg	六年级数学	生活中的负数	认识负数	6
+k.math.radius	六年级数学	四 圆	圆的认识	6
+k.math.circ	六年级数学	四 圆	圆的周长	6
+k.math.pi	六年级数学	四 圆	圆周率	6
+k.math.area	六年级数学	四 圆	圆的面积	6
+k.math.sector	六年级数学	四 圆	扇形	6
+k.math.pct	六年级数学	五 百分数	百分数的意义	6
+k.math.pctconv	六年级数学	五 百分数	百分数与分数互化	6
+k.math.pctapp	六年级数学	五 百分数	求一个数的百分之几	6
+k.math.review	六年级数学	六 复习与关联	确定位置的两种方法	6
+k.math.pct2	六年级数学	二 百分数（二）	折扣、税率与利率	6
+k.math.cylinder	六年级数学	三 圆柱与圆锥	圆柱的认识与表面积	6
+k.math.cylcone	六年级数学	三 圆柱与圆锥	圆柱与圆锥的体积	6
+k.math.propbasic	六年级数学	四 比例	比例的意义与基本性质	6
+k.math.propdirinv	六年级数学	四 比例	正比例与反比例	6
+k.math.pigeonhole	六年级数学	数学广角——鸽巢问题	鸽巢问题（抽屉原理）	6
+k.math.fmulint	六年级数学	二 分数乘法	分数乘整数的算理	10
+k.math.fmulrule	六年级数学	二 分数乘法	分数乘分数的计算法则	10
+k.math.fmulshrink	六年级数学	二 分数乘法	一个数乘小于1的数结果变小的规律	10
+k.math.fmulorder	六年级数学	二 分数乘法	分数乘法运算定律的应用	10
+k.math.fmulunit1	六年级数学	二 分数乘法	分数乘法应用题中"单位1"的识别	10
+k.math.fmuleq	六年级数学	二 分数乘法	用方程解决分数乘法实际问题	10
+k.math.fdivint	六年级数学	三 分数除法	分数除以整数的算理	10
+k.math.fdivtoolmul	六年级数学	三 分数除法	分数除以分数转化为乘法的原理	10
+k.math.fdivorder	六年级数学	三 分数除法	分数四则混合运算的运算顺序	10
+k.math.fdivfindwhole	六年级数学	三 分数除法	已知一个数的几分之几求这个数	10
+k.math.ratiowrite	六年级数学	三 分数除法	比的读写与前后项识别	10
+k.math.ratiovalue	六年级数学	三 分数除法	求比值的方法与意义	10
+k.math.ratiosimplify	六年级数学	三 分数除法	化简比的方法	10
+k.math.ratiofracdiv	六年级数学	三 分数除法	比与除法、分数三者的对应关系	10
+k.math.ratioproperty	六年级数学	三 分数除法	比的基本性质及其应用	10
+k.math.ratioallocidea	六年级数学	三 分数除法	按比例分配的基本思路	10
+k.math.ratioallocapply	六年级数学	三 分数除法	按比例分配在生活中的应用	10
+k.math.negwrite	六年级数学	·生活中的负数	正负数的读写方法	10
+k.math.negopposite	六年级数学	·生活中的负数	正负数表示相反意义的量	10
+k.math.negline	六年级数学	·生活中的负数	数轴上正负数的大小比较	10
+k.math.negzero	六年级数学	·生活中的负数	0既不是正数也不是负数	10
+k.math.colrowrule	六年级数学	一 确定位置	数对中列与行的书写顺序	10
+k.math.bearingnotation	六年级数学	一 确定位置	方向角的表示方法	10
+k.math.scaleforms	六年级数学	一 确定位置	比例尺的三种表示形式	10
+k.math.scaleenlarge	六年级数学	一 确定位置	放大比例尺与缩小比例尺	10
+k.math.circledetermine	六年级数学	四 圆	圆心决定位置、半径决定大小	10
+k.math.circlesymmetry	六年级数学	四 圆	圆的轴对称性	10
+k.math.compassmethod	六年级数学	四 圆	用圆规画圆的方法	10
+k.math.diameterendpoints	六年级数学	四 圆	直径两端都在圆上的性质	10
+k.math.circratioconst	六年级数学	四 圆	周长与直径成正比	10
+k.math.pihistory	六年级数学	四 圆	祖冲之与圆周率的历史	10
+k.math.ringarea	六年级数学	四 圆	圆环面积的计算原理	10
+k.math.sectorpart	六年级数学	四 圆	扇形是圆的一部分	10
+k.math.sectorcentralangle	六年级数学	四 圆	扇形与圆心角的对应关系	10
+k.math.pctnounit	六年级数学	五 百分数	百分数不能带单位的原因	10
+k.math.pctvsmultiple	六年级数学	五 百分数	百分数与倍数关系的区别	10
+k.math.discountmeaning	六年级数学	五 百分数	折扣的含义与计算原理	10
+k.math.taxratebasic	六年级数学	五 百分数	税率的基础概念	10
+k.math.pctunit1	六年级数学	五 百分数	百分数应用题中"单位1"的判断	10
+k.math.compassrosedir	六年级数学	一 确定位置	罗盘八个方向的认识	10
+k.math.mapelementrole	六年级数学	一 确定位置	地图三要素与位置描述的关系	10
+k.math.circleuses	六年级数学	四 圆	圆在生活中的应用原理	10
+k.math.pctdatareading	六年级数学	五 百分数	用百分数读懂生活数据	10
+k.math.discount	六年级数学	二 百分数（二）	折扣的意义	10
+k.math.taxrate	六年级数学	二 百分数（二）	税率的意义与应用	10
+k.math.interestparts	六年级数学	二 百分数（二）	利息的三要素	10
+k.math.simpleinterest	六年级数学	二 百分数（二）	简单利息的计算原理	10
+k.math.cylfeature	六年级数学	三 圆柱与圆锥	圆柱的基本特征	10
+k.math.cylnet	六年级数学	三 圆柱与圆锥	圆柱侧面展开的原理	10
+k.math.cylsurfcompose	六年级数学	三 圆柱与圆锥	圆柱表面积的组成	10
+k.math.cylvolderive	六年级数学	三 圆柱与圆锥	圆柱体积公式的推导思路	10
+k.math.conefeature	六年级数学	三 圆柱与圆锥	圆锥的认识	10
+k.math.coneheight	六年级数学	三 圆柱与圆锥	圆锥的高	10
+k.math.conevolformula	六年级数学	三 圆柱与圆锥	圆锥体积公式的来源	10
+k.math.propmeaning	六年级数学	四 比例	比例的意义	10
+k.math.propterms	六年级数学	四 比例	比例的内项与外项	10
+k.math.propsolve	六年级数学	四 比例	解比例的原理	10
+k.math.figurescale	六年级数学	四 比例	比例尺与图形的放大缩小	10
+k.math.directpropjudge	六年级数学	四 比例	判断正比例的方法	10
+k.math.inversepropjudge	六年级数学	四 比例	判断反比例的方法	10
+k.math.proprate	六年级数学	四 比例	用比例解决单价数量问题	10
+k.math.propspeed	六年级数学	四 比例	用比例解决速度时间问题	10
+k.math.pigeonbasic	六年级数学	数学广角——鸽巢问题	鸽巢原理的基本形式	10
+k.math.pigeonreverse	六年级数学	数学广角——鸽巢问题	鸽巢原理的逆向思考	10
+k.math.pigeonapply	六年级数学	数学广角——鸽巢问题	鸽巢原理的生活应用	10
+k.math.percentnumber	六年级数学	二 百分数（二）	成数的含义	10
+k.math.cylsavsvol	六年级数学	三 圆柱与圆锥	圆柱表面积与体积的应用辨析	10
+k.math.scaletypes	六年级数学	四 比例	数值比例尺与线段比例尺	10
+k.math.cylconecompare	六年级数学	三 圆柱与圆锥	圆柱与圆锥的结构对比	10
+k.math.ratiovsprop	六年级数学	四 比例	比和比例的区别与联系	10
+k.math.similarshapeprop	六年级数学	四 比例	图形放大缩小与相似性	10
+k.math.coneappobj	六年级数学	三 圆柱与圆锥	圆锥体积在容器设计中的应用	10
+k.math.scaledistance	六年级数学	四 比例	比例尺求图上距离与实际距离	10
+k.sci.heat	五六年级科学	五上·热传递	热的传递	6
+k.sci.heredity	五六年级科学	五上·后代与亲代	遗传与变异	6
+k.sci.microbe	五六年级科学	五上·微生物世界	微生物与传染病	6
+k.sci.light	五六年级科学	五上·光	光的传播与反射	6
+k.sci.solar	五六年级科学	五上·太阳能热水器	太阳能的利用	6
+k.sci.dayNight	五六年级科学	五下·昼夜与四季	昼夜的成因	6
+k.sci.season	五六年级科学	五下·昼夜与四季	四季成因	6
+k.sci.energy	五六年级科学	五下·能量转换	能量的转换	6
+k.sci.lever	五六年级科学	五下·简单机械	杠杆	6
+k.sci.magnet	五六年级科学	五下·磁	磁铁的性质	6
+k.sci.earth	五六年级科学	六上·我们居住的星球	地球与地图	6
+k.sci.oneday	五六年级科学	六上·地球上的一天	一天中的变化	6
+k.sci.habitat	五六年级科学	六下·生物与环境	生物的栖息地	6
+k.sci.landform	五六年级科学	六下·地表形态的变化	地震与火山	6
+k.sci.universe	五六年级科学	六下·探索宇宙	太阳系与宇宙	6
+k.sci.conduction	五六年级科学	五上·热传递	热传导的规律	10
+k.sci.convection	五六年级科学	五上·热传递	热对流的规律	10
+k.sci.radiation	五六年级科学	五上·热传递	热辐射的规律	10
+k.sci.insulation	五六年级科学	五上·热传递	保温与散热材料的选择	10
+k.sci.traits	五六年级科学	五上·后代与亲代	生物的性状与遗传物质	10
+k.sci.reproduction	五六年级科学	五上·后代与亲代	生物的繁殖方式	10
+k.sci.microbeTypes	五六年级科学	五上·显微镜下的生物世界	微生物的种类与共同特点	10
+k.sci.fermentation	五六年级科学	五上·显微镜下的生物世界	微生物在生活中的有益应用	10
+k.sci.transmission	五六年级科学	五上·显微镜下的生物世界	传染病的传播途径	10
+k.sci.shadow	五六年级科学	五上·光	光的直线传播与影子的形成	10
+k.sci.reflection	五六年级科学	五上·光	光的反射定律与应用	10
+k.sci.refraction	五六年级科学	五上·光	光的折射现象	10
+k.sci.colorLight	五六年级科学	五上·光	光的颜色与物体颜色的成因	10
+k.sci.solarCollector	五六年级科学	五上·太阳能热水器	太阳能热水器的集热原理	10
+k.sci.solarPassive	五六年级科学	五上·太阳能热水器	太阳能的其他生活利用方式	10
+k.sci.rotation	五六年级科学	五下·昼夜与四季	地球自转与昼夜交替	10
+k.sci.revolution	五六年级科学	五下·昼夜与四季	地球公转与地轴倾斜	10
+k.sci.solarAltitude	五六年级科学	五下·昼夜与四季	太阳高度角与季节冷暖	10
+k.sci.energyForms	五六年级科学	五下·能量转换	能量的多种形式	10
+k.sci.energyChain	五六年级科学	五下·能量转换	常见能量转化链	10
+k.sci.leverElements	五六年级科学	五下·简单机械	杠杆的三要素	10
+k.sci.leverAdvantage	五六年级科学	五下·简单机械	省力杠杆与费力杠杆	10
+k.sci.pulley	五六年级科学	五下·简单机械	定滑轮与动滑轮	10
+k.sci.inclinedPlane	五六年级科学	五下·简单机械	斜面的省力原理	10
+k.sci.wheelAxle	五六年级科学	五下·简单机械	轮轴的省力原理	10
+k.sci.magnetPoles	五六年级科学	五下·磁	磁极的性质与相互作用	10
+k.sci.magnetMaterials	五六年级科学	五下·磁	磁铁能吸引的材料种类	10
+k.sci.magnetization	五六年级科学	五下·磁	磁化现象	10
+k.sci.geomagnetism	五六年级科学	五下·磁	地磁场与指南针	10
+k.sci.tempDiff	五六年级科学	五上·热传递	温度差与传热速度的关系	10
+k.sci.globe.grid	五六年级科学	六上·我们居住的星球	经线与纬线	10
+k.sci.map.elements	五六年级科学	六上·我们居住的星球	地图三要素	10
+k.sci.earth.rotation	五六年级科学	六上·我们居住的星球	地球自转与公转的区别	10
+k.sci.earth.vs.sun	五六年级科学	六上·我们居住的星球	地球是行星而非恒星	10
+k.sci.oneday.temp.lag	五六年级科学	六上·地球上的一天	气温变化的滞后现象	10
+k.sci.oneday.shadow	五六年级科学	六上·地球上的一天	影子长度与方向的变化	10
+k.sci.oneday.rhythm	五六年级科学	六上·地球上的一天	生物的昼夜节律	10
+k.sci.oneday.sunrise.direction	五六年级科学	六上·地球上的一天	日出日落方向的变化	10
+k.sci.habitat.foodchain	五六年级科学	六下·生物与环境	食物链与食物网	10
+k.sci.habitat.adaptation	五六年级科学	六下·生物与环境	生物对环境的适应	10
+k.sci.habitat.balance	五六年级科学	六下·生物与环境	生态平衡的概念	10
+k.sci.habitat.human.impact	五六年级科学	六下·生物与环境	人类活动对环境的影响	10
+k.sci.habitat.niche.types	五六年级科学	六下·生物与环境	不同栖息地类型的比较	10
+k.sci.landform.earthquake.cause	五六年级科学	六下·地表形态的变化	地震的成因与板块运动	10
+k.sci.landform.volcano.cause	五六年级科学	六下·地表形态的变化	火山喷发的成因	10
+k.sci.landform.erosion.water	五六年级科学	六下·地表形态的变化	流水侵蚀地貌	10
+k.sci.landform.erosion.wind	五六年级科学	六下·地表形态的变化	风力侵蚀与堆积地貌	10
+k.sci.landform.timescale	五六年级科学	六下·地表形态的变化	地表变化的快与慢	10
+k.sci.landform.weathering	五六年级科学	六下·地表形态的变化	风化作用对岩石的破坏	10
+k.sci.universe.solarsystem.members	五六年级科学	六下·探索宇宙	太阳系的组成与八大行星	10
+k.sci.universe.star.vs.planet	五六年级科学	六下·探索宇宙	恒星与行星的区别	10
+k.sci.universe.moon.phases	五六年级科学	六下·探索宇宙	月相变化的原因	10
+k.sci.universe.telescope	五六年级科学	六下·探索宇宙	天文望远镜与太空探索工具	10
+k.sci.universe.scale	五六年级科学	六下·探索宇宙	宇宙尺度的初步概念	10
+k.sci.universe.constellation	五六年级科学	六下·探索宇宙	星座与北斗七星	10
+k.sci.universe.spaceflight	五六年级科学	六下·"飞向"太空	载人航天与太空探索	10
+k.sci.earth.hemisphere	五六年级科学	六上·我们居住的星球	东西半球与南北半球的划分	10
+k.sci.oneday.humidity	五六年级科学	六上·地球上的一天	一天中湿度与露水的变化	10
+k.sci.habitat.decomposer	五六年级科学	六下·生物与环境	分解者的作用	10
+k.sci.landform.plate.boundary.types	五六年级科学	六下·地表形态的变化	板块边界的三种类型	10
+k.sci.landform.earthquake.safety	五六年级科学	六下·地表形态的变化	地震中的自我保护常识	10
+k.sci.universe.earth.rotation.evidence	五六年级科学	六下·探索宇宙	地球自转的证据	10
+k.sci.map.china.world	五六年级科学	六上·我们居住的星球	常用中国地图与世界地图的类型	10
+k.chn.parallel	六年级语文	一 触摸自然	排比句与分号	6
+k.chn.repeat	六年级语文	二 革命岁月	反复与点面结合	6
+k.chn.patriot	六年级语文	二 革命岁月	爱国名言	6
+k.chn.reading	六年级语文	三 阅读策略	阅读方法的选择	6
+k.chn.character	六年级语文	四 小说单元	人物描写方法	6
+k.chn.novel	六年级语文	四 小说单元	小说的三要素	6
+k.chn.wuxing	六年级语文	六 保护环境	文化常识：五行五谷	6
+k.chn.artidiom	六年级语文	七 艺术之美	艺术类成语	6
+k.chn.tongan	六年级语文	七 艺术之美	通感修辞	6
+k.chn.luxun	六年级语文	八 走近鲁迅	走近鲁迅	6
+k.chn.custom	六年级语文	一 民风民俗	北京的春节·民俗文化	6
+k.chn.foreignnovel	六年级语文	二 外国名著	外国名著常识·鲁滨孙与汤姆·索亚	6
+k.chn.prosefeeling	六年级语文	三 匆匆·那个星期天	散文单元·情感真挚的表达	6
+k.chn.revolutionideal	六年级语文	四 革命理想信念	十六年前的回忆·为人民服务	6
+k.chn.truthquestion	六年级语文	五 真理诞生于一百个问号之后	真理诞生于一百个问号之后·科学发现的方法	6
+k.chn.classicaltwo	六年级语文	五 文言文二则	文言文二则·学弈与两小儿辩日	6
+k.chn.grassland.scene	六年级语文	一 触摸自然	情景交融的写景手法	10
+k.chn.grassland.motion	六年级语文	一 触摸自然	动静结合的描写方法	10
+k.chn.symbolism.def	六年级语文	一 触摸自然	象征手法的定义与作用	10
+k.chn.poems.threepoems.mood	六年级语文	一 触摸自然	古诗词三首的意境与情感	10
+k.chn.borrowscene.emotion	六年级语文	一 触摸自然	古诗中借景抒情的手法	10
+k.chn.flower.personify	六年级语文	一 触摸自然	花之歌中的拟人手法	10
+k.chn.lushi.rules	六年级语文	二 革命岁月	七律的格律常识	10
+k.chn.longmarch.spirit	六年级语文	二 革命岁月	长征精神的内涵	10
+k.chn.scene.pointsurface	六年级语文	二 革命岁月	点面结合的具体运用手法	10
+k.chn.scene.description	六年级语文	二 革命岁月	场面描写的方法	10
+k.chn.contrast.novel	六年级语文	二 革命岁月	对比手法在文中的运用	10
+k.chn.explain.methods	六年级语文	三 阅读策略	说明方法的种类	10
+k.chn.explain.order	六年级语文	三 阅读策略	说明文的说明顺序	10
+k.chn.strategy.questioning	六年级语文	三 阅读策略	提问策略的具体运用	10
+k.chn.gugong.viewpoint	六年级语文	三 阅读策略	游记类说明文的游览观察点	10
+k.chn.reading.skim.scan.intensive	六年级语文	三 阅读策略	跳读略读精读的选择	10
+k.chn.bridge.character	六年级语文	四 小说单元	桥中老支书的人物形象	10
+k.chn.environment.function	六年级语文	四 小说单元	环境描写在小说中的作用	10
+k.chn.poorfolk.psychology	六年级语文	四 小说单元	穷人中的心理描写	10
+k.chn.poorfolk.contrast	六年级语文	四 小说单元	穷人中的对比手法	10
+k.chn.goldenhook.character	六年级语文	四 小说单元	金色的鱼钩中的人物描写方法	10
+k.chn.symbolism.lifeinsight	六年级语文	一 触摸自然	丁香结象征的人生道理	10
+k.chn.metaphor.personify.scenery	六年级语文	一 触摸自然	比喻拟人在写景中的运用	10
+k.chn.longmarch.exaggeration	六年级语文	二 革命岁月	长征诗中的夸张手法	10
+k.chn.zhujieren.narrative	六年级语文	三 阅读策略	竹节人的叙事趣味与回忆视角	10
+k.chn.novel.suspense	六年级语文	四 小说单元	小说中悬念的设置	10
+k.chn.explain.precision	六年级语文	三 阅读策略	说明文语言的准确性与严谨性	10
+k.chn.deng.flashback	六年级语文	二 革命岁月	灯光中的倒叙手法	10
+k.chn.detail.arrangement	六年级语文	二 革命岁月	记叙文中详略安排的方法	10
+k.chn.ci.poetry.genre	六年级语文	一 触摸自然	词与诗的体裁差异	10
+k.chn.disasterpoem	六年级语文	六 保护环境	古诗三首·忧患意识	10
+k.chn.earthdata	六年级语文	六 保护环境	说明文中数据的说服力	10
+k.chn.oldmantree	六年级语文	六 保护环境	青山不老·植树老人的精神	10
+k.chn.blacksoil	六年级语文	六 保护环境	三黑和土地·农民与土地的深情	10
+k.chn.wuyin	六年级语文	六 保护环境	文化常识·五音与五彩	10
+k.chn.boyaqin	六年级语文	七 艺术之美	伯牙鼓琴·文言重点字词	10
+k.chn.zhiyin	六年级语文	七 艺术之美	知音文化的内涵	10
+k.chn.paintbull	六年级语文	七 艺术之美	书戴嵩画牛·实践出真知	10
+k.chn.moonlightassoc	六年级语文	七 艺术之美	月光曲·联想与写实结合	10
+k.chn.jingjuroles	六年级语文	七 艺术之美	京剧趣谈·生旦净丑四大行当	10
+k.chn.jinghualian	六年级语文	七 艺术之美	京剧趣谈·脸谱色彩与程式	10
+k.chn.artidiom2	六年级语文	七 艺术之美	日积月累·艺术类成语运用	10
+k.chn.shaonianrentu	六年级语文	八 走近鲁迅	少年闰土·人物形象特点	10
+k.chn.goodstorysymbol	六年级语文	八 走近鲁迅	好的故事·象征手法	10
+k.chn.uncleluxun	六年级语文	八 走近鲁迅	我的伯父鲁迅先生·细节描写品格	10
+k.chn.thereareones	六年级语文	八 走近鲁迅	有的人·对比手法	10
+k.chn.luxunlegacy	六年级语文	八 走近鲁迅	鲁迅的文学地位与精神	10
+k.chn.laba	六年级语文	一 民风民俗	腊八粥·细节描写表现馋态	10
+k.chn.tibetopera	六年级语文	一 民风民俗	藏戏·艺术特色与说明手法	10
+k.chn.robinsonspirit	六年级语文	二 外国名著	鲁滨孙的生存智慧与心理变化	10
+k.chn.nilsjourney	六年级语文	二 外国名著	骑鹅旅行记·尼尔斯的成长变化	10
+k.chn.tomsawyer	六年级语文	二 外国名著	汤姆·索亚历险记·顽童形象	10
+k.chn.congcongmetaphor	六年级语文	三 散文单元	匆匆·比喻手法写时间流逝	10
+k.chn.thatsunday	六年级语文	三 散文单元	那个星期天·心理描写的层次	10
+k.chn.symbolicpoems	六年级语文	四 革命理想信念	古诗三首（马诗·石灰吟·竹石）·托物言志	10
+k.chn.goldenhook	六年级语文	四 革命理想信念	金色的鱼钩·老班长的形象	10
+k.chn.serveargument	六年级语文	四 革命理想信念	为人民服务·议论文的说理方法	10
+k.chn.sixteenyearscontrast	六年级语文	四 革命理想信念	十六年前的回忆·对比烘托手法	10
+k.chn.yiqiureasoning	六年级语文	五 科学精神	学弈·类比说理的表达方式	10
+k.chn.suniquiry	六年级语文	五 科学精神	两小儿辩日·质疑探索的精神	10
+k.chn.watchcuriosity	六年级语文	五 科学精神	表里的生物·儿童的好奇心	10
+k.chn.funnyeducation	六年级语文	五 科学精神	他们那时候多有趣啊·今昔对比手法	10
+k.chn.scienceattitude	六年级语文	五 科学精神	科学发现中的坚持与严谨态度	10
+k.chn.farewelltheme	六年级语文	六 综合性学习"难忘小学生活"	依依惜别·成长与告别的主题表达	10
+k.chn.memoriestheme	六年级语文	六 综合性学习"难忘小学生活"	回忆往事·选材与详略安排	10
+k.chn.dujufuhomecoming	六年级语文	六 综合性学习"难忘小学生活"	闻官军收河南河北·杜甫的狂喜之情	10
+k.chn.gardenphilosophy	六年级语文	六 综合性学习"难忘小学生活"	游园不值·由小见大的哲理意境	10
+k.chn.bosuanzifarewell	六年级语文	六 综合性学习"难忘小学生活"	卜算子·送鲍浩然之浙东·送别词的巧妙比喻	10
+k.chn.huanxishaoptimism	六年级语文	六 综合性学习"难忘小学生活"	浣溪沙·苏轼的旷达人生态度	10
+k.chn.wordrefinement	六年级语文	六 综合性学习"难忘小学生活"	泊船瓜洲·炼字艺术与思乡之情	10
+k.chn.caiweicontrast	六年级语文	六 综合性学习"难忘小学生活"	采薇（节选）·以乐景写哀情	10
+k.chn.chunyexiyu	六年级语文	六 综合性学习"难忘小学生活"	春夜喜雨·含蓄委婉的喜悦表达	10
+k.chn.earlyspringmist	六年级语文	六 综合性学习"难忘小学生活"	早春呈水部张十八员外·朦胧美的描写	10
+k.chn.fishermancompassion	六年级语文	六 综合性学习"难忘小学生活"	江上渔者·对比手法中的悯农情怀	10
+k.chn.qingpingyuespring	六年级语文	六 综合性学习"难忘小学生活"	清平乐·寻春的拟人化想象	10
+k.chn.novelreadingmethod	六年级语文	二 外国名著	整本书阅读·猜读与列表梳理的方法	10
+k.chn.hanshifestival	六年级语文	一 民风民俗	寒食·诗中的节日风俗与含蓄讽喻	10
+k.chn.reduplicatedwords	六年级语文	一 民风民俗	迢迢牵牛星·叠词营造的韵律美	10
+k.chn.midautumnlonging	六年级语文	一 民风民俗	十五夜望月·借问句抒写共同思念	10
+k.chn.prosecomparison	六年级语文	三 散文单元	匆匆·那个星期天的表达方式对比	10
+k.chn.threenovelscompare	六年级语文	二 外国名著	三部外国名著的主人公成长之路对比	10
+k.chn.longmarchspirit	六年级语文	四 革命理想信念	长征精神在课文中的具体体现	10
+k.eng.places	六年级英语（旧版）	Unit1 问路	场所词汇	6
+k.eng.directions	六年级英语（旧版）	Unit1 问路	方位介词与问路句型	6
+k.eng.transport	六年级英语（旧版）	Unit2 出行方式	交通方式	6
+k.eng.begoingto	六年级英语（旧版）	Unit3 周末计划	一般将来时 be going to	6
+k.eng.feelings	六年级英语（旧版）	Unit6 How do you feel?	情绪词汇与问询句型	6
+k.eng.shouldadvice	六年级英语（旧版）	Unit6 How do you feel?	情态动词 should 表建议	6
+k.eng.pastsimple	六年级英语（旧版）	综合语法	一般过去时	6
+k.eng.comparative	六年级英语（旧版）	综合语法	形容词比较级	6
+k.eng.wh-questions	六年级英语（旧版）	综合语法	特殊疑问句	6
+k.eng.pluralnouns	六年级英语（旧版）	综合语法	名词复数规则	6
+k.eng.height	六年级英语（旧版）	Unit1 身高体型比较	身高体型比较级词汇	6
+k.eng.weekendpast	六年级英语（旧版）	Unit2 上周末做了什么	一般过去时描述周末活动	6
+k.eng.wheredidyougo	六年级英语（旧版）	Unit3 假期去了哪里	一般过去时描述旅行经历	6
+k.eng.thenandnow	六年级英语（旧版）	Unit4 今昔对比	现在与过去的今昔对比表达	6
+k.eng.locationprep2	六年级英语（旧版）	Unit1 问路	更多方位介词	10
+k.eng.wayfinding2	六年级英语（旧版）	Unit1 问路	问路与指路对话句型	10
+k.eng.transportverbs	六年级英语（旧版）	Unit2 出行方式	交通方式动词短语辨析	10
+k.eng.transportvocab2	六年级英语（旧版）	Unit2 出行方式	水陆空交通工具词汇	10
+k.eng.weekendactivities	六年级英语（旧版）	Unit3 周末计划	周末活动短语词汇	10
+k.eng.futuretimewords	六年级英语（旧版）	Unit3 周末计划	将来时间状语词汇	10
+k.eng.emotions2	六年级英语（旧版）	Unit6 How do you feel	更多情绪形容词	10
+k.eng.shouldquestions	六年级英语（旧版）	Unit6 How do you feel	should的一般疑问句与回答	10
+k.eng.irregularverbs	六年级英语（旧版）	综合语法	常见不规则动词过去式速记	10
+k.eng.edpronunciation	六年级英语（旧版）	综合语法	规则动词ed的发音规则	10
+k.eng.pasttimewords	六年级英语（旧版）	综合语法	一般过去时常用时间状语	10
+k.eng.superlative	六年级英语（旧版）	综合语法	形容词最高级的构成规则	10
+k.eng.assas	六年级英语（旧版）	综合语法	as...as同级比较句型	10
+k.eng.howquestions	六年级英语（旧版）	综合语法	How引导的特殊疑问句细分	10
+k.eng.pronouns	六年级英语（旧版）	综合语法	人称代词主格宾格与物主代词	10
+k.eng.articles	六年级英语（旧版）	综合语法	不定冠词a和an的用法区别	10
+k.eng.moreless	六年级英语（旧版）	Unit1 身高体型比较	more/less构成的比较级	10
+k.eng.degreeadverbs	六年级英语（旧版）	Unit1 身高体型比较	比较级前的程度副词	10
+k.eng.pastnegation	六年级英语（旧版）	Unit2 上周末做了什么	一般过去时否定句的构成	10
+k.eng.choresverbs	六年级英语（旧版）	Unit2 上周末做了什么	家务类过去式动词	10
+k.eng.leisureverbs	六年级英语（旧版）	Unit2 上周末做了什么	娱乐休闲类过去式动词	10
+k.eng.irregularverbs.travel	六年级英语（旧版）	Unit3 假期去了哪里	旅行相关不规则动词过去式	10
+k.eng.howdidyougothere	六年级英语（旧版）	Unit3 假期去了哪里	How引导的方式状语疑问句	10
+k.eng.usedto	六年级英语（旧版）	Unit4 今昔对比	used to结构的肯定与否定句	10
+k.eng.beforeandafter	六年级英语（旧版）	Unit4 今昔对比	before与after在今昔对比中的使用	10
+k.eng.holidayplaces	六年级英语（旧版）	Unit3 假期去了哪里	假期旅行目的地词汇	10

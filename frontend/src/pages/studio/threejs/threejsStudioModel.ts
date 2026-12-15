@@ -25,6 +25,7 @@ export const BASE_SHORT_NAMES: Record<ThreejsBaseId, string> = {
   cartoon_classroom: '积木小课堂',
   cartoon_town: '微缩小镇',
   cartoon_versus: '趣味天平',
+  cartoon_office: '办公室小剧场',
   math_tenframe: '十格阵凑十',
   math_array_grid: '乘法方阵',
   math_bar_model: '线段图',

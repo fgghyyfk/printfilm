@@ -38,8 +38,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--height", type=int, default=720)
     p.add_argument("--fps", type=int, default=30)
     p.add_argument("--samples", type=int, default=24)
+    p.add_argument("--engine", default="eevee", choices=["eevee", "cycles"], help="eevee (fast) or cycles (cinema GPU path tracing)")
     p.add_argument("--out", required=True, help="Output MP4 path")
     p.add_argument("--cover", default="", help="Optional PNG cover output path")
+    p.add_argument("--still-only", action="store_true", help="Only render the hero PNG still without MP4 animation")
     return p.parse_args(argv)
 
 
@@ -321,6 +323,9 @@ def render_outputs(args: argparse.Namespace, total_frames: int):
         scene.frame_set(max(1, int(total_frames * 0.55)))
         bpy.ops.render.render(write_still=True)
 
+    if args.still_only:
+        return
+
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     scene.render.image_settings.file_format = "FFMPEG"
     scene.render.ffmpeg.format = "MPEG4"
@@ -338,7 +343,15 @@ def main() -> None:
 
     dur = max(2.0, min(60.0, float(scene_spec.get("duration") or 6.0)))
     total_frames = max(1, int(round(dur * args.fps)))
-    pal = setup_studio(args.width, args.height, args.fps, args.samples, scene_spec, total_frames)
+    pal = setup_studio(
+        args.width,
+        args.height,
+        args.fps,
+        args.samples,
+        scene_spec,
+        total_frames,
+        render_engine=args.engine,
+    )
     font = load_cjk_font()
 
     base = str(scene_spec.get("base") or "")

@@ -182,7 +182,7 @@ export class StudioOrchestrator {
     this.engine.render();
 
     // Update 2D HUD overlays
-    this.hud.applyTheme(active.theme, layout.isPortrait);
+    this.hud.applyTheme(active.theme, layout.isPortrait, { minimalHud: Boolean(hudSignals.minimalHud) });
     this.hud.updateTop({
       series: this.spec.series || active.meta.series || 'THREE.JS 科普底座',
       stepLabel:

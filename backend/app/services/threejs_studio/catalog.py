@@ -29,6 +29,13 @@ from app.services.threejs_studio.catalog_math import (
     MATH_STYLE_GROUP,
     MATH_THEMES,
 )
+from app.services.threejs_studio.catalog_office import (
+    OFFICE_BASES,
+    OFFICE_CHARACTER_ARCHETYPES,
+    OFFICE_COMBOS,
+    OFFICE_PRESETS,
+    OFFICE_THEMES,
+)
 
 # 一级风格类型：小学数学 / 理化生实验 / 商业财经 / 卡通微缩风 / 科技信息流（先选类型，再选底座）
 THREEJS_STYLE_GROUPS: list[dict[str, str]] = [
@@ -265,7 +272,7 @@ THREEJS_BASES: list[dict[str, Any]] = [
             "config": {},
         },
     },
-] + CARTOON_BASES + MATH_BASES + EXPANDED_BASES
+] + CARTOON_BASES + OFFICE_BASES + MATH_BASES + EXPANDED_BASES
 
 THREEJS_STYLE_GROUP_IDS = frozenset(item["id"] for item in THREEJS_STYLE_GROUPS)
 THREEJS_BASE_IDS = frozenset(item["id"] for item in THREEJS_BASES)
@@ -301,7 +308,7 @@ THREEJS_COMBOS: list[dict[str, Any]] = [
         "desc": "结构拆解 → 微观渗透 → 核心矩阵 → 数据对比",
         "base_ids": ["exploded_anatomy", "micro_particles", "orbit_ecosystem", "stage_pk"],
     },
-] + CARTOON_COMBOS + MATH_COMBOS + EXPANDED_COMBOS
+] + CARTOON_COMBOS + OFFICE_COMBOS + MATH_COMBOS + EXPANDED_COMBOS
 
 THREEJS_THEMES: list[dict[str, str]] = [
     {"id": "cyber_lab", "name": "科技蓝光", "primary": "#22d3ee", "secondary": "#f59e0b"},
@@ -309,7 +316,7 @@ THREEJS_THEMES: list[dict[str, str]] = [
     {"id": "neon_pk", "name": "霓虹撞色", "primary": "#ff2e63", "secondary": "#00f5d4"},
     {"id": "warm_studio", "name": "暖紫演播", "primary": "#fbbf24", "secondary": "#fb7185"},
     {"id": "clean_light", "name": "极简浅白", "primary": "#2563eb", "secondary": "#f97316"},
-] + CARTOON_THEMES + MATH_THEMES + EXPANDED_THEMES
+] + CARTOON_THEMES + OFFICE_THEMES + MATH_THEMES + EXPANDED_THEMES
 
 THREEJS_THEME_IDS = frozenset(item["id"] for item in THREEJS_THEMES)
 
@@ -393,11 +400,11 @@ PRESET_SPECS: list[dict[str, Any]] = [
             "scenes": [_scene_from(base_id, **overrides) for base_id, overrides in SKY_BLUE_SCENES],
         },
     },
-] + EXPANDED_PRESETS + MATH_GRADE_PRESETS
+] + OFFICE_PRESETS + EXPANDED_PRESETS + MATH_GRADE_PRESETS
 
 
 def get_threejs_catalog() -> dict[str, Any]:
-    """返回前端展示所需的 18 套底座、风格类型、分类、搭配组合、表达风格、主题与预设目录（含 1~6 年级数学课）。"""
+    """返回前端展示所需的全部底座、风格类型、分类、搭配组合、表达风格、主题、预设与角色目录。"""
     return {
         "style_groups": copy.deepcopy(THREEJS_STYLE_GROUPS),
         "categories": copy.deepcopy(THREEJS_BASE_CATEGORIES),
@@ -408,6 +415,7 @@ def get_threejs_catalog() -> dict[str, Any]:
         "mascot_modes": copy.deepcopy(THREEJS_MASCOT_MODES),
         "presets": copy.deepcopy(PRESET_SPECS),
         "glb_models": copy.deepcopy(OFFICIAL_GLB_MODELS),
+        "office_characters": copy.deepcopy(OFFICE_CHARACTER_ARCHETYPES),
         "studio_url": "/static/threejs-studio/studio.html",
     }
 

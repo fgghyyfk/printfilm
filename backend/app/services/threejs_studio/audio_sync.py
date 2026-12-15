@@ -96,17 +96,38 @@ async def _synthesize_via_edge_tts(text: str, voice_id: str, dest: Path) -> bool
     return False
 
 
+_LOCAL_VOICE_EDGE_FALLBACK: dict[str, str] = {
+    "witty_bro": "edge:zh-CN-YunxiNeural",
+    "kepu_studio_host": "edge:zh-CN-YunjianNeural",
+    "lamer_narrator": "edge:zh-CN-XiaoxiaoNeural",
+    "chibi_lamer": "edge:zh-CN-XiaoyiNeural",
+    "demo_heroine": "edge:zh-CN-XiaoxiaoNeural",
+}
+
+
+async def _unload_local_gpu_service(base_url: str, path: str = "/unload") -> None:
+    if not base_url:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            await client.post(f"{base_url.rstrip('/')}{path}", json={})
+    except Exception:  # noqa: BLE001
+        pass
+
+
 async def _synthesize_clip(text: str, voice_id: str, dest: Path, tts_provider: str = "auto") -> bool:
-    """合成单句旁白：支持映创原生 TTS（TokenFree / edge-tts）、数学老师 edge-tts 与可选局域网 IndexTTS。"""
+    """合成单句旁白：支持映创原生 TTS（TokenFree / edge-tts）、数学老师 edge-tts 与局域网 IndexTTS 2.5。"""
     if tts_provider == "edge_tts" or voice_id.startswith("edge:"):
         # 免费 edge-tts 老师声：失败时不回退付费 TTS，避免未预扣的配音费
         return await _synthesize_via_edge_tts(text, voice_id, dest)
     local_url = (os.environ.get("THREEJS_INDEXTTS_URL") or "").strip()
-    if tts_provider == "local_indextts" or (tts_provider == "auto" and local_url and voice_id.startswith("local:")):
-        if local_url:
-            clean_vid = voice_id.removeprefix("local:")
-            if await _synthesize_via_local_indextts(text, clean_vid, dest, local_url):
-                return True
+    if tts_provider == "local_indextts" or voice_id.startswith("local:"):
+        clean_vid = voice_id.removeprefix("local:")
+        if local_url and await _synthesize_via_local_indextts(text, clean_vid, dest, local_url):
+            return True
+        # 局域网 IndexTTS 未配置或暂不可用时，优雅回退免费 edge-tts 对应音色
+        fallback_edge = _LOCAL_VOICE_EDGE_FALLBACK.get(clean_vid, f"edge:{EDGE_DEFAULT_VOICE}")
+        return await _synthesize_via_edge_tts(text, fallback_edge, dest)
 
     try:
         url = await get_ark().tts(text, voice_id or "", project_id=0)
@@ -133,18 +154,26 @@ async def _resolve_bgm_file(work_dir: Path, duration: float, mood: str, bgm_mode
         acestep_url = (os.environ.get("THREEJS_ACESTEP_URL") or "").strip()
         if acestep_url:
             out_wav = work_dir / "bgm_acestep.wav"
+            is_comedy = bool(re.search(r"喜剧|搞笑|办公室|幽默|职场|短剧|王总|橘子兽", mood or ""))
+            caption = (
+                "playful Pixar animated comedy film score, bouncy pizzicato strings, "
+                "cheeky walking upright jazz bass, crisp woodblock percussion, light marimba melody, "
+                "humorous upbeat office sitcom vibe, clean studio mix, instrumental only, no vocals"
+                if is_comedy
+                else (
+                    "modern clean tech documentary background music, warm analog synth pads, "
+                    "gentle crisp electronic pulse, minimal inspiring instrumental, no vocals"
+                )
+            )
             try:
                 async with httpx.AsyncClient(timeout=240.0) as client:
                     resp = await client.post(
                         f"{acestep_url.rstrip('/')}/v1/song",
                         data={
-                            "caption": (
-                                "modern clean tech documentary background music, warm analog synth pads, "
-                                "gentle crisp electronic pulse, minimal inspiring instrumental, no vocals"
-                            ),
+                            "caption": caption,
                             "lyrics": "[Instrumental]",
                             "vocal_language": "en",
-                            "bpm": "112",
+                            "bpm": "120" if is_comedy else "112",
                             "duration": str(max(25.0, round(duration + 4.0, 1))),
                             "inference_steps": "8",
                             "instrumental": "true",
@@ -161,9 +190,11 @@ async def _resolve_bgm_file(work_dir: Path, duration: float, mood: str, bgm_mode
                             dl_resp = await client.get(dl)
                             dl_resp.raise_for_status()
                             out_wav.write_bytes(dl_resp.content)
+                            await _unload_local_gpu_service(acestep_url)
                             return out_wav
                     else:
                         out_wav.write_bytes(resp.content)
+                        await _unload_local_gpu_service(acestep_url)
                         return out_wav
             except Exception as exc:  # noqa: BLE001
                 logger.warning("ACE-Step instrumental BGM failed, falling back to local BGM library: %s", exc)
@@ -262,13 +293,38 @@ async def build_threejs_audio_and_sync(
         local_cursor = 0.25
         any_clip = False
 
+        # 构建当前幕角色 ID/名称 → 默认多角色音色映射（用于办公室小剧场多角色对戏）
+        speaker_voice_map: dict[str, str] = {}
+        _archetype_voices = {
+            "tangerine_hippo": "edge:zh-CN-YunxiNeural",
+            "boss_bear": "edge:zh-CN-YunjianNeural",
+            "colleague_cat": "edge:zh-CN-XiaoxiaoNeural",
+            "intern_bunny": "edge:zh-CN-XiaoyiNeural",
+        }
+        actors_cfg = (sc.get("config") or {}).get("actors")
+        if isinstance(actors_cfg, list):
+            for a in actors_cfg:
+                if not isinstance(a, dict):
+                    continue
+                av = str(a.get("voice_id") or _archetype_voices.get(str(a.get("archetype") or ""), "")).strip()
+                if not av:
+                    continue
+                if a.get("id"):
+                    speaker_voice_map[str(a["id"])] = av
+                if a.get("name"):
+                    speaker_voice_map[str(a["name"])] = av
+
         if tts_provider != "none" and subs:
             for ci, cue in enumerate(subs):
                 clean = _strip_markup(cue.get("text", ""))
                 if not clean:
                     continue
+                cue_voice = str(cue.get("voice_id") or "").strip()
+                if not cue_voice and cue.get("speaker"):
+                    cue_voice = speaker_voice_map.get(str(cue["speaker"]), "")
+                effective_voice = cue_voice or voice_id
                 clip_path = clips_dir / f"{si:02d}_{ci:02d}.audio"
-                ok = await _synthesize_clip(clean, voice_id, clip_path, tts_provider=tts_provider)
+                ok = await _synthesize_clip(clean, effective_voice, clip_path, tts_provider=tts_provider)
                 if ok:
                     dur = await asyncio.to_thread(_ffprobe_duration, clip_path)
                     cue["start"] = round(local_cursor, 3)
@@ -290,6 +346,9 @@ async def build_threejs_audio_and_sync(
         sc["start"] = round(sc_start, 3)
         sc["duration"] = round(sc_dur, 3)
         cursor = sc_start + sc_dur
+
+    if os.environ.get("THREEJS_INDEXTTS_URL"):
+        await _unload_local_gpu_service(os.environ.get("THREEJS_INDEXTTS_URL") or "")
 
     total_duration = round(cursor + 0.4, 3)
     spec["total_duration"] = total_duration
@@ -350,6 +409,24 @@ async def build_threejs_audio_and_sync(
     features_json = work_dir / "audio_features.json"
     try:
         await asyncio.to_thread(_extract_audio_features_sync, master_wav, voice_stem, fps, features_json)
+        # 将每幕真实人声响度包络下采样为 24 节点注入 scene.config.speechEnvelope，供 Blender Cycles 驱动说话停顿节奏
+        feat_data = json.loads(features_json.read_text(encoding="utf-8"))
+        frames = feat_data.get("frames") or []
+        if frames:
+            for sc in spec.get("scenes") or []:
+                cfg = sc.get("config")
+                if not isinstance(cfg, dict) or sc.get("base") != "cartoon_office":
+                    continue
+                s0 = max(0, int(round(float(sc.get("start") or 0.0) * fps)))
+                s1 = min(len(frames), max(s0 + 1, int(round((float(sc.get("start") or 0.0) + float(sc.get("duration") or 5.0)) * fps))))
+                seg = [float(frames[i].get("vocal") or 0.0) for i in range(s0, s1)]
+                if seg:
+                    bins = 24
+                    env = [
+                        round(max(seg[int(k * len(seg) / bins) : max(int((k + 1) * len(seg) / bins), int(k * len(seg) / bins) + 1)]), 3)
+                        for k in range(bins)
+                    ]
+                    cfg["speechEnvelope"] = env
     except Exception as exc:  # noqa: BLE001
         logger.warning("FFT feature extraction skipped (procedural fallback will be used): %s", exc)
         features_json = None

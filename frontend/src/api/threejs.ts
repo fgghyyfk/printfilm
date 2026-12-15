@@ -16,6 +16,7 @@ export type ThreejsBaseId =
   | 'cartoon_classroom'
   | 'cartoon_town'
   | 'cartoon_versus'
+  | 'cartoon_office'
   | 'math_tenframe'
   | 'math_array_grid'
   | 'math_bar_model'
@@ -40,13 +41,13 @@ export interface ThreejsGlbModel {
   category: string
   desc: string
   url: string
-  default_animation?: 'turntable' | 'explode' | 'floating_scan' | 'hero_orbit'
+  default_animation?: 'turntable' | 'explode' | 'floating_scan' | 'hero_orbit' | 'chibi_idle'
   default_theme?: string
   is_custom?: boolean
 }
 
-/** 渲染引擎档位：threejs 标准版（WebGL） / blender 电影级精渲（RTX 3090 EEVEE Next） */
-export type ThreejsRenderEngine = 'threejs' | 'blender'
+/** 渲染引擎档位：threejs 标准版（WebGL） / blender 电影级 EEVEE GPU / blender_cycles 漫剧光追 Cycles GPU */
+export type ThreejsRenderEngine = 'threejs' | 'blender' | 'blender_cycles'
 
 export interface ThreejsRenderEngineMeta {
   id: ThreejsRenderEngine

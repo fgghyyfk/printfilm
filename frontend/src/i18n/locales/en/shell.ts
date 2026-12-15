@@ -70,6 +70,8 @@ export const enShell = {
     assets: 'Assets',
     pricing: 'Pricing',
     math: '3D Showcase',
+    cli: 'CLI & Agents',
+    cliKeys: 'CLI & API Keys',
     help: 'Help',
     helpCenter: 'Help center',
     kaikou: 'Avatar',

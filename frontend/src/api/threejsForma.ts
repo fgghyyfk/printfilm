@@ -1,8 +1,26 @@
 /** Forma AI 参数化 3D 造模（.glb + 四视图 + 蓝图）与 3D 分镜确定性自动 Lint API 客户端。 */
-import { createJsonRequester } from './client'
+import { API_BASE, createJsonRequester } from './client'
 import type { ThreejsSpec } from './threejs'
 
 const request = createJsonRequester()
+
+export interface Image3dStatus {
+  available: boolean
+  provider: string
+  engine_label: string
+  supports_texture: boolean
+  setup_hint: string
+}
+
+export interface Image3dGenerateResponse {
+  id: string
+  name: string
+  url: string
+  reference_url: string
+  size: number
+  provider: string
+  elapsed_sec: number
+}
 
 export interface FormaAiStatus {
   available: boolean
@@ -67,4 +85,36 @@ export function lintThreejsSpec(spec: ThreejsSpec): Promise<ThreejsLintResponse>
     method: 'POST',
     body: JSON.stringify({ spec }),
   })
+}
+
+/** 查询图生 3D（Image-to-3D）引擎在线状态与配置指引。 */
+export function getImage3dStatus(): Promise<Image3dStatus> {
+  return request<Image3dStatus>('/api/threejs/models/image3d-status')
+}
+
+/** 上传单张角色参考图生成带贴图 .glb 模型（支持本地 RTX 3090 Hunyuan3D/TRELLIS 或云端 Tripo/Meshy）。 */
+export async function generateGlbFromImage(
+  file: File,
+  opts?: { name?: string; style?: string; withTexture?: boolean },
+): Promise<Image3dGenerateResponse> {
+  const form = new FormData()
+  form.append('image', file)
+  if (opts?.name) form.append('name', opts.name)
+  form.append('style', opts?.style || 'chibi_clay')
+  form.append('with_texture', opts?.withTexture === false ? 'false' : 'true')
+
+  const token = localStorage.getItem('token')
+  const headers: Record<string, string> = {}
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const res = await fetch(`${API_BASE}/api/threejs/models/image-to-3d`, {
+    method: 'POST',
+    headers,
+    body: form,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(String((data as { detail?: string }).detail || `图生 3D 失败（HTTP ${res.status}）`))
+  }
+  return data as Image3dGenerateResponse
 }

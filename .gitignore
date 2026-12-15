@@ -77,6 +77,8 @@ backend/frontend/
 # Frontend build
 frontend/node_modules/
 frontend/dist/
+# 互动黑板批量生成的离线音频资产（约 853MB，随部署缓存目录同步，不入源码仓库）
+frontend/public/classroom-audio/
 
 # 本地 Agent / IDE（不上库）
 .claude/

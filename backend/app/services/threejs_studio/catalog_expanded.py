@@ -61,6 +61,42 @@ OFFICIAL_GLB_MODELS: list[dict[str, Any]] = [
         "default_animation": "floating_scan",
         "default_theme": "science_obsidian",
     },
+    {
+        "id": "tangerine_hippo_hi",
+        "name": "橘子兽 Q 版 3D 主角（Hunyuan3D 全彩高模）",
+        "category": "办公室小故事 / Q 版角色",
+        "desc": "RTX 3090 Hunyuan3D-2 全自动生成的 4 万面全彩 2K PBR 贴图角色高模，支持 360° 展示与 Cycles 光追",
+        "url": "/static/threejs-studio/models/tangerine_hippo_hi.glb",
+        "default_animation": "chibi_idle",
+        "default_theme": "office_warm",
+    },
+    {
+        "id": "boss_bear_hi",
+        "name": "棕熊王总 Q 版 3D 角色（Hunyuan3D 全彩高模）",
+        "category": "办公室小故事 / Q 版角色",
+        "desc": "深蓝西装红领带金丝圆眼镜棕熊老板，4 万面全彩 2K PBR 贴图高模，支持 360° 展示与 Cycles 光追",
+        "url": "/static/threejs-studio/models/boss_bear_hi.glb",
+        "default_animation": "chibi_idle",
+        "default_theme": "office_warm",
+    },
+    {
+        "id": "colleague_cat_hi",
+        "name": "摸鱼橘猫同事 Q 版 3D 角色（Hunyuan3D 全彩高模）",
+        "category": "办公室小故事 / Q 版角色",
+        "desc": "天蓝卫衣头戴耳机半眯眼摸鱼橘猫同事，4 万面全彩 2K PBR 贴图高模，支持 360° 展示与 Cycles 光追",
+        "url": "/static/threejs-studio/models/colleague_cat_hi.glb",
+        "default_animation": "chibi_idle",
+        "default_theme": "office_warm",
+    },
+    {
+        "id": "intern_bunny_hi",
+        "name": "实习兔同事 Q 版 3D 角色（Hunyuan3D 全彩高模）",
+        "category": "办公室小故事 / Q 版角色",
+        "desc": "薰衣草毛衣背心挂工牌圆眼镜呆萌奶油实习兔，4 万面全彩 2K PBR 贴图高模，支持 360° 展示与 Cycles 光追",
+        "url": "/static/threejs-studio/models/intern_bunny_hi.glb",
+        "default_animation": "chibi_idle",
+        "default_theme": "office_warm",
+    },
 ]
 
 _NO_MASCOT = {"enabled": False, "mode": "none"}

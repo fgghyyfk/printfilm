@@ -17,7 +17,7 @@ from typing import Any
 from app.services.threejs_studio.catalog import THREEJS_BASE_BY_ID
 from app.services.threejs_studio.catalog_expanded import OFFICIAL_GLB_MODELS
 
-_CARTOON_THEMES = {"pastel_sky", "candy_clay", "sunny_meadow", "clean_light"}
+_CARTOON_THEMES = {"pastel_sky", "candy_clay", "sunny_meadow", "office_warm", "clean_light"}
 _MATH_THEMES = {"math_notebook", "math_chalkboard"}
 _HIGHLIGHT_RE = re.compile(r"\[\[[^\]]+\]\]")
 _MIN_DUR = 3.0
@@ -204,6 +204,7 @@ def lint_threejs_spec(spec: dict[str, Any]) -> dict[str, Any]:
             ("knowledge_charts", "bars", 2, "3D 数据柱"),
             ("stage_pk", "contenders", 2, "PK 对比阵营"),
             ("cartoon_versus", "contenders", 2, "天平对比阵营"),
+            ("cartoon_office", "actors", 1, "办公室 3D 角色"),
         ]
         for target_base, field_key, min_items, label in array_checks:
             if base_id == target_base:

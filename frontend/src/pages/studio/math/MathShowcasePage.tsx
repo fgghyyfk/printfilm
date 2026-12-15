@@ -1,8 +1,7 @@
-/**
- * 映创全品类 3D 动画案例馆（/math-showcase 与 /showcase，公开访问无需登录）。
- * 汇集平台全部 6 大场景分类（理化生实验 / 商业财经 / Blender 精模 / 卡通微缩 / 科技硬核 / 小学数学 36 集），
- * 支持顶部分类切换、统一关键词检索、影院级 60fps 实时 3D 播放以及一键同款进入工作台生成 MP4。
- */
+import { Link, useSearchParams } from 'react-router-dom'
+import { ClassDirectory, Classroom } from './classroom/Classroom'
+import { animatedLessons, animationFor } from './classroom/animations'
+import { lessons, searchLessons } from './classroom/curriculum'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
@@ -48,6 +47,7 @@ const SEARCH_DEBOUNCE_MS = 280
 
 /** 分类标签图标 */
 function CategoryIcon({ id }: { id: ShowcaseCategoryId }) {
+  if (id === 'classroom') return <BookOpenCheck size={15} />
   if (id === 'science_lab') return <Atom size={15} />
   if (id === 'biz_finance') return <TrendingUp size={15} />
   if (id === 'blender_glb') return <Box size={15} />
@@ -59,8 +59,15 @@ function CategoryIcon({ id }: { id: ShowcaseCategoryId }) {
 
 /** 全品类 3D 动画案例馆页面。 */
 export default function MathShowcasePage() {
+  const [params] = useSearchParams()
+  const lesson = lessons.find(l => l.id === params.get('lesson'))
+  if (lesson) return <Classroom key={lesson.id} lesson={lesson} />
+  return <Gallery key={params.get('term')} directory={params.has('term')} />
+}
+
+function Gallery({ directory }: { directory: boolean }) {
   /* 一级分类 + 数学二级筛选 + 全局关键词 */
-  const [category, setCategory] = useState<ShowcaseCategoryId>('all')
+  const [category, setCategory] = useState<ShowcaseCategoryId>(directory ? 'classroom' : 'all')
   const [grade, setGrade] = useState<number | null>(null)
   const [domain, setDomain] = useState<string | null>(null)
   const [keyword, setKeyword] = useState('')
@@ -118,6 +125,8 @@ export default function MathShowcasePage() {
     return () => { alive = false }
   }, [category, grade, domain, query, reloadKey])
 
+  const matches = useMemo(() => searchLessons(query), [query])
+  const animatedMatches = matches.filter(animationFor)
   const allCatalogCases = useMemo(() => buildShowcaseCatalogItems(catalog), [catalog])
   const filteredCatalogCases = useMemo(
     () => filterShowcaseCases(allCatalogCases, category, query),
@@ -128,6 +137,7 @@ export default function MathShowcasePage() {
   const counts = useMemo(() => {
     const map: Record<ShowcaseCategoryId, number> = {
       all: 0,
+      classroom: animatedLessons.length,
       science_lab: 0,
       biz_finance: 0,
       blender_glb: 0,
@@ -136,7 +146,7 @@ export default function MathShowcasePage() {
       math_edu: meta?.stats.course_count ?? 36,
     }
     for (const item of allCatalogCases) map[item.category] += 1
-    map.all = map.math_edu + allCatalogCases.length
+    map.all = map.math_edu + map.classroom + allCatalogCases.length
     return map
   }, [allCatalogCases, meta?.stats.course_count])
 
@@ -183,7 +193,7 @@ export default function MathShowcasePage() {
   const totalVisible = category === 'math_edu'
     ? courses.length
     : category === 'all'
-      ? filteredCatalogCases.length + courses.length
+      ? filteredCatalogCases.length + courses.length + animatedMatches.length
       : filteredCatalogCases.length
 
   return (
@@ -191,13 +201,13 @@ export default function MathShowcasePage() {
       <div className="ms-page">
         <section className="ms-hero">
           <div className="ms-hero-text">
-            <span className="ms-hero-kicker"><Sparkles size={15} /> 全品类实时 3D 动画 · 在线即播 + 一键同款</span>
+            <span className="ms-hero-kicker"><Sparkles size={15} /> 实时 3D 动画 · 互动教学</span>
             <h1>映创全品类 3D 动画案例馆</h1>
             <p>
-              覆盖理化生实验、商业财经增长、Blender PBR 精模展台、卡通微缩科普、科技硬核拆解与小学 1～6 年级数学课——所有案例均支持浏览器 60fps 实时试看与一键导入工作台导出 MP4。
+              从小学到高中，按学期挑选互动课，转动模型、分步讲解或改写板书。还可浏览理化生实验、商业财经、Blender 精模等动画案例。
             </p>
             <ul className="ms-capsules">
-              <li><Layers size={14} /><b>6</b> 大场景分类</li>
+              <li><Layers size={14} /><b>{SHOWCASE_CATEGORIES.length - 1}</b> 大场景分类</li>
               <li><BookOpenCheck size={14} /><b>{counts.all}</b> 集精选案例</li>
               <li><Cpu size={14} /><b>{baseCount}</b> 套 3D 底座</li>
               <li><Box size={14} /><b>{glbCount}</b> 款 Blender 精模</li>
@@ -305,25 +315,35 @@ export default function MathShowcasePage() {
           </>
         )}
 
-        {error && (
+        {category === 'classroom' && <ClassDirectory matches={matches} />}
+        {category === 'all' && matches.length > 0 && (
+          <section className="cl-feature" aria-label="互动黑板">
+            <div><strong>互动黑板</strong><span>{query ? `找到 ${animatedMatches.length} 节互动动画` : '小学 · 初中 · 高中　24 个学期'}</span></div>
+            {(query ? animatedMatches.slice(0, 3) : [lessons[208], lessons[45], lessons[60]]).map(l =>
+              <Link key={l.id} to={'?lesson=' + l.id}>{l.title}<ArrowRight size={15}/></Link>)}
+            <button onClick={() => selectCategory('classroom')}>按学期选课 <ArrowRight size={15}/></button>
+          </section>
+        )}
+
+        {category !== 'classroom' && error && (
           <div className="ms-state ms-state-error" role="alert">
             <p>{error}</p>
             <button type="button" className="ms-btn ms-btn-ghost" onClick={() => setReloadKey((k) => k + 1)}>重新加载</button>
           </div>
         )}
 
-        {!error && loading && totalVisible === 0 && (
+        {category !== 'classroom' && !error && loading && totalVisible === 0 && (
           <div className="ms-state" role="status"><LoaderCircle size={18} className="ms-spin" /> 正在加载全品类 3D 案例馆…</div>
         )}
 
-        {!error && !loading && totalVisible === 0 && (
+        {category !== 'classroom' && !(category === 'all' && matches.length) && !error && !loading && totalVisible === 0 && (
           <div className="ms-state">
             <p>没有找到符合条件的 3D 案例，换个关键词或切换分类试试。</p>
             <button type="button" className="ms-btn ms-btn-ghost" onClick={resetFilters}>查看全部案例</button>
           </div>
         )}
 
-        {/* 模式 A：全部案例 —— 按 6 大分类分块展示，一眼浏览全部能力 */}
+        {/* 模式 A：全部案例 —— 按分类分块展示，一眼浏览全部能力 */}
         {!error && category === 'all' && totalVisible > 0 && (
           <div className="ms-sections">
             <p className="ms-result-line" aria-live="polite">

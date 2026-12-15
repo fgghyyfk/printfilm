@@ -16,6 +16,7 @@ import { baseStudioLink, glbModelStudioLink, presetStudioLink, type MathStudioSt
 /** 案例馆一级分类 ID */
 export type ShowcaseCategoryId =
   | 'all'
+  | 'classroom'
   | 'science_lab'
   | 'biz_finance'
   | 'blender_glb'
@@ -24,7 +25,7 @@ export type ShowcaseCategoryId =
   | 'math_edu'
 
 /** 非数学分类 ID（由 catalog 驱动） */
-export type CatalogShowcaseCategory = Exclude<ShowcaseCategoryId, 'all' | 'math_edu'>
+export type CatalogShowcaseCategory = Exclude<ShowcaseCategoryId, 'all' | 'math_edu' | 'classroom'>
 
 /** 分类展示元信息 */
 export interface ShowcaseCategoryMeta {
@@ -38,6 +39,7 @@ export interface ShowcaseCategoryMeta {
 /** 一级分类列表（按展示顺序） */
 export const SHOWCASE_CATEGORIES: ShowcaseCategoryMeta[] = [
   { id: 'all', label: '全部案例', badge: '全品类总览', desc: '覆盖理化生实验、商业财经、Blender 精模、卡通微缩、科技硬核与小学数学', tone: 'green' },
+  { id: 'classroom', label: '互动黑板', badge: '小学 · 初中 · 高中', desc: '按学期选课，拖动模型、点击分步讲解，或自定义课堂板书', tone: 'green' },
   { id: 'science_lab', label: '理化生实验', badge: '物理 / 化学 / 天文', desc: '电路通电、光学棱镜色散、分子断键重组与太阳系轨道仪，初高中科学动画演示', tone: 'science' },
   { id: 'biz_finance', label: '商业财经', badge: '漏斗 / 复利 / 雷达', desc: '转化漏斗、复利滚雪球阶梯、六维能力雷达与商业闭环架构，增长与财经爆款模板', tone: 'finance' },
   { id: 'blender_glb', label: 'Blender 精模', badge: 'PBR 精模 / 爆炸拆解', desc: 'Blender 4.5 精雕导出 .glb 资产，浏览器 Three.js 60fps 旋转、全息扫描与多部件爆炸拆解', tone: 'blender' },

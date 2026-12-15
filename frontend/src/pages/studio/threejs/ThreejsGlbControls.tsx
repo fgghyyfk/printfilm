@@ -5,18 +5,20 @@
  * 以及在线上传用户自己的 .glb 或 Blender .blend（服务端自动转网页 .glb 并立即 60fps 预览）。
  */
 import { useEffect, useRef, useState } from 'react'
-import { Box, LoaderCircle, Sparkles, Upload } from 'lucide-react'
+import { Box, ImagePlus, LoaderCircle, Sparkles, Upload } from 'lucide-react'
 import {
   listGlbModels,
   uploadGlbOrBlend,
   type ThreejsGlbModel,
   type ThreejsSceneSpec,
 } from '../../../api/threejs'
-import type { FormaGenerateResponse } from '../../../api/threejsForma'
+import type { FormaGenerateResponse, Image3dGenerateResponse } from '../../../api/threejsForma'
 import ThreejsFormaModal from './ThreejsFormaModal'
+import ThreejsImage3dModal from './ThreejsImage3dModal'
 
 const ANIMATION_MODES = [
   { id: 'turntable', label: '360° 影棚展台' },
+  { id: 'chibi_idle', label: 'Q 版呼吸待机' },
   { id: 'explode', label: '一键爆炸拆解' },
   { id: 'floating_scan', label: '全息激光扫描' },
   { id: 'hero_orbit', label: '电影低角环绕' },
@@ -32,6 +34,7 @@ export default function ThreejsGlbControls({ scene, onChange }: Props) {
   const [models, setModels] = useState<ThreejsGlbModel[]>([])
   const [uploading, setUploading] = useState(false)
   const [formaOpen, setFormaOpen] = useState(false)
+  const [img3dOpen, setImg3dOpen] = useState(false)
   const [tip, setTip] = useState('')
   const [err, setErr] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -120,11 +123,30 @@ export default function ThreejsGlbControls({ scene, onChange }: Props) {
     setTip(`已载入 AI 精模「${res.name}」（${res.faces} 面 · ${res.exec_ms.toFixed(1)}ms 水密生成），右侧已实时开启爆炸拆解预览！`)
   }
 
+  function handleApplyImage3dModel(res: Image3dGenerateResponse) {
+    const created: ThreejsGlbModel = {
+      id: res.id,
+      name: res.name,
+      category: '图生 3D 角色',
+      desc: `${res.provider} · ${Math.round(res.size / 1024)} KB`,
+      url: res.url,
+      default_animation: 'chibi_idle',
+      is_custom: true,
+    }
+    setModels((prev) => [created, ...prev])
+    patchConfig({ modelUrl: res.url, modelName: res.name, animationMode: 'chibi_idle' })
+    setErr('')
+    setTip(`已将参考图转为 3D 角色「${res.name}」（${res.elapsed_sec}s），右侧已实时开启 Q 版呼吸待机预览！`)
+  }
+
   return (
     <div className="t3-glb-box">
       <div className="t3-glb-head">
-        <span><Box size={13} /> Blender / Forma 精模资产（在线 60fps 实时驱动）</span>
+        <span><Box size={13} /> Blender / Forma / 图生 3D 精模资产（在线 60fps 实时驱动）</span>
         <div className="t3-lint-group">
+          <button type="button" className="t3-mini-btn is-on" onClick={() => setImg3dOpen(true)}>
+            <ImagePlus size={12} /> 参考图转 3D 角色
+          </button>
           <button type="button" className="t3-mini-btn is-on" onClick={() => setFormaOpen(true)}>
             <Sparkles size={12} /> AI 造 3D 精模
           </button>
@@ -180,6 +202,7 @@ export default function ThreejsGlbControls({ scene, onChange }: Props) {
       {tip && <p className="t3-field-hint">{tip}</p>}
       {err && <p className="t3-glb-err">{err}</p>}
       <ThreejsFormaModal open={formaOpen} onClose={() => setFormaOpen(false)} onApplyModel={handleApplyFormaModel} />
+      <ThreejsImage3dModal open={img3dOpen} onClose={() => setImg3dOpen(false)} onApplyModel={handleApplyImage3dModel} />
     </div>
   )
 }

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yingchuang-cli"
+version = "1.0.0"
+description = "映创（YingChuang）全功能 CLI 工具类库与 AI 智能体 MCP/Skill 集成包（零第三方依赖）"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+yc = "yingchuang_cli.main:main"
+yingchuang = "yingchuang_cli.main:main"
+printfilm = "yingchuang_cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["yingchuang_cli*"]

@@ -16,12 +16,14 @@ from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-RenderEngine = Literal["threejs", "blender"]
+RenderEngine = Literal["threejs", "blender", "blender_cycles"]
 
 # 标准版（Three.js）默认单价：1 分/秒
 DEFAULT_THREEJS_FEN_PER_SEC = 1
-# 电影级精渲（Blender GPU）默认单价：3 分/秒
+# 电影级精渲（Blender EEVEE Next GPU）默认单价：3 分/秒
 DEFAULT_BLENDER_FEN_PER_SEC = 3
+# 漫剧光追档（Blender Cycles GPU 路径追踪 + AI 降噪）默认单价：6 分/秒
+DEFAULT_BLENDER_CYCLES_FEN_PER_SEC = 6
 # 60fps 渲染帧数翻倍，按 1.5 倍系数计费；30fps 为 1.0
 FPS60_MULTIPLIER = 1.5
 # 单片最短计费秒数，与单幕最短时长一致
@@ -32,15 +34,24 @@ DEFAULT_SCENE_SECONDS = 6.0
 
 def normalize_render_engine(engine: str | None) -> RenderEngine:
     """规范化渲染引擎标识：非法值回退标准版 threejs。"""
-    return "blender" if str(engine or "").strip().lower() == "blender" else "threejs"
+    raw = str(engine or "").strip().lower()
+    if raw == "blender_cycles":
+        return "blender_cycles"
+    if raw == "blender":
+        return "blender"
+    return "threejs"
 
 
 def threejs_rate_fen_per_sec(settings=None, *, render_engine: str = "threejs") -> int:
     """返回指定渲染档位的生效单价（分/秒）：后台/env 配置 > 0 时以配置为准，否则用档位默认值。"""
     s = settings or get_settings()
     eng = normalize_render_engine(render_engine)
-    attr = "blender_render_fen_per_sec" if eng == "blender" else "threejs_render_fen_per_sec"
-    fallback = DEFAULT_BLENDER_FEN_PER_SEC if eng == "blender" else DEFAULT_THREEJS_FEN_PER_SEC
+    if eng == "blender_cycles":
+        attr, fallback = "blender_cycles_render_fen_per_sec", DEFAULT_BLENDER_CYCLES_FEN_PER_SEC
+    elif eng == "blender":
+        attr, fallback = "blender_render_fen_per_sec", DEFAULT_BLENDER_FEN_PER_SEC
+    else:
+        attr, fallback = "threejs_render_fen_per_sec", DEFAULT_THREEJS_FEN_PER_SEC
     try:
         configured = int(getattr(s, attr, 0) or 0)
     except (TypeError, ValueError):
@@ -153,7 +164,12 @@ async def record_threejs_render_usage(
     eng = normalize_render_engine(render_engine)
     fps_val = int(fps or 30)
     cost_fen = threejs_render_cost_fen(actual_seconds, fps=fps_val, render_engine=eng)
-    model_name = f"blender_eevee_{fps_val}fps" if eng == "blender" else f"threejs_{fps_val}fps"
+    if eng == "blender_cycles":
+        model_name = f"blender_cycles_{fps_val}fps"
+    elif eng == "blender":
+        model_name = f"blender_eevee_{fps_val}fps"
+    else:
+        model_name = f"threejs_{fps_val}fps"
     try:
         async with AsyncSessionLocal() as db:
             await record_line(

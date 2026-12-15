@@ -89,7 +89,7 @@ async def render_threejs_task(task: TaskRun) -> dict[str, Any]:
     out_mp4 = work_dir / "final.mp4"
     cover_jpg = work_dir / "cover.jpg"
 
-    if render_engine == "blender":
+    if render_engine in ("blender", "blender_cycles"):
         await render_with_blender_gpu(
             synced_spec,
             work_dir,
@@ -97,6 +97,7 @@ async def render_threejs_task(task: TaskRun) -> dict[str, Any]:
             out_mp4=out_mp4,
             cover_jpg=cover_jpg,
             progress_cb=lambda pct, msg: _update_task_progress(task.id, pct, msg),
+            quality="cycles" if render_engine == "blender_cycles" else "eevee",
         )
     else:
         await _update_task_progress(task.id, 28, "等待 WebGL 渲染引擎就绪…")
@@ -179,7 +180,11 @@ async def render_threejs_task(task: TaskRun) -> dict[str, Any]:
         "kind": "video",
         "render_engine": render_engine,
         "progress": 100,
-        "stage": "Blender GPU 精渲完成" if render_engine == "blender" else "渲染完成",
+        "stage": (
+            "Blender Cycles GPU 光追完成"
+            if render_engine == "blender_cycles"
+            else ("Blender GPU 精渲完成" if render_engine == "blender" else "渲染完成")
+        ),
         "urls": [video_url],
         "video_url": video_url,
         "cover_url": cover_url,
