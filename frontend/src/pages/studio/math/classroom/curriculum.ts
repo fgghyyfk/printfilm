@@ -11,7 +11,7 @@ export type Model =
   | { kind: 'bars', values: number[], mean?: boolean, link?: boolean }
   | { kind: 'axis', start: number, end: number }
   | { kind: 'angle', degrees: number, opposite?: boolean }
-  | { kind: 'triangle', width: number, height: number, squares?: boolean }
+  | { kind: 'triangle', width: number, height: number, squares?: boolean, proof?: boolean }
   | { kind: 'blocks', x: number, y: number, z: number, diagonal?: boolean }
   | { kind: 'round', radius: number, height: number, cone?: boolean }
   | { kind: 'plot', points: number[][], mark: number[], extra?: number[][] }

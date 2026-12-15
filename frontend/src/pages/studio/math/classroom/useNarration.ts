@@ -2,8 +2,9 @@ import { sceneIndexAt } from '../mathAudioTimeline'
 import { useEffect, useRef, useState } from 'react'
 import { scriptKey } from './narration'
 import voices from './voices.json'
+import proofVoices from './proofVoices.json'
 
-const recordings: Record<string, (string | number)[]> = voices
+const recordings: Record<string, (string | number)[]> = {...voices,...proofVoices}
 
 export function useNarration(id: string, lines: string[], onStep: (step: number, milliseconds?:number) => void) {
   const [playing, setPlaying] = useState(false)

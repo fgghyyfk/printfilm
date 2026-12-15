@@ -1,6 +1,7 @@
 import { play } from './stage'
 import { scenes, plays } from './animations'
 import { buildExperiment } from './experiments'
+import { buildProof } from './pythagoras'
 import type { Model } from './curriculum'
 import type { Group, Object3D, BufferGeometry, Texture, Material } from 'three'
 
@@ -240,6 +241,13 @@ export async function mountBoard(canvas: HTMLCanvasElement, inspect: (step: numb
         break
       }
       case 'triangle': {
+        if(m.proof){
+          timeline=true
+          home=[0,0]
+          motion=buildProof(T,{add,solid,label,path},m.width)
+          modelBounds.set(new T.Vector3(-3,-3,-1),new T.Vector3(3,3,1))
+          return
+        }
         const w=m.width,h=m.height
         const a=[0,0], b=[w,0], c=[w,h]
         path([a,b,c,a],gold,0,.065)
@@ -448,7 +456,7 @@ export async function mountBoard(canvas: HTMLCanvasElement, inspect: (step: numb
     if(!e.isPrimary || !root) return
     const hit=pick(e)
     umbrella=instrument==='branch' && hit?.userData.note==='雨伞'
-    changing=!!changeNumber && !!hit
+    changing=!!changeNumber && !!hit && !hit.userData.scrub
     scrub=!!motion && !!hit && !changing
     canvas.setPointerCapture(e.pointerId)
     drag=[e.clientX,e.clientY,pivot.rotation.x,pivot.rotation.y]

@@ -61,7 +61,8 @@ function CategoryIcon({ id }: { id: ShowcaseCategoryId }) {
 export default function MathShowcasePage() {
   const [params] = useSearchParams()
   const lesson = lessons.find(l => l.id === params.get('lesson'))
-  if (lesson) return <Classroom key={lesson.id} lesson={lesson} />
+  const proof=lesson?.id==='46' && params.get('proof')==='1'
+  if (lesson) return <Classroom key={lesson.id+(proof?'-proof':'')} lesson={lesson} proof={proof} />
   return <Gallery key={params.get('term')} directory={params.has('term')} />
 }
 

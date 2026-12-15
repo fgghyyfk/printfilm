@@ -24,6 +24,8 @@
 .cl-directory button:enabled:hover { border-color:var(--ms-green) }
 .cl-picks button { min-width:80px;font-weight:700 }
 .cl-picks select { margin-left:auto }
+.cl-picks select[aria-label="切换学制"] { margin-left:0 }
+.cl-proof { margin-left:18px; color:#ffe28c; font:15px system-ui; text-underline-offset:5px }
 .cl-terms { margin-top:16px; gap:6px }
 .cl-terms button { padding:7px 10px; font-size:13px }
 .cl-directory p { font-size:13px; color:var(--ms-muted); line-height:1.8; margin:16px 0 }

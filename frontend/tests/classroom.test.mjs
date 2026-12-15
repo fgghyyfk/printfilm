@@ -43,8 +43,16 @@ test('初中目录默认六三制，五四制保留独立的六年级链接',asy
 
 test('勾股拼图五档边长，重排始终在框内，前后只改变空白的形状',async()=>{
   const {placements,proofExample}=await import('../src/pages/studio/math/classroom/pythagoras.ts')
+  const {readFileSync,statSync}=await import('node:fs')
+  const {narration,scriptKey}=await import('../src/pages/studio/math/classroom/narration.ts')
+  const voices=JSON.parse(readFileSync(new URL('../src/pages/studio/math/classroom/proofVoices.json',import.meta.url)))
+  assert.equal(lessons[45].title,'勾股定理')
   for(let a=2;a<=6;a++){
     const s=a+4
+    const [key,second,third]=voices['proof46-'+a]
+    assert.equal(scriptKey(narration(lessons[45],proofExample(a).steps)),key)
+    const file=new URL('../public/classroom-audio/proof46-'+a+'-'+key+'.mp3',import.meta.url)
+    assert.ok(0<second&&second<third&&third<statSync(file).size/6000)
     assert.equal(proofExample(a).formula,'c² = '+a+'² + 4² = '+(a*a+16))
     for(let k=0;k<=30;k++){
       const triangles=placements(a,k/30)

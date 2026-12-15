@@ -6,6 +6,7 @@ import { animationFor } from './animations'
 import { narration } from './narration'
 import { useNarration } from './useNarration'
 import { mountBoard } from './boardScene'
+import { proofExample } from './pythagoras'
 import './classroom.css'
 
 const stages = ['小学','初中','高中']
@@ -97,11 +98,11 @@ function readLesson(key:string): Custom {
   catch { return {} }
 }
 
-export function Classroom({ lesson }: { lesson:Lesson }) {
+export function Classroom({ lesson, proof=false }: { lesson:Lesson, proof?:boolean }) {
   const [,setParams]=useSearchParams()
   // 410–413 更正到六年级下册，保留原试讲稿的存储位置。
   const storageBook=['410','411','412','413'].includes(lesson.id)?'1321001601231':lesson.bookId
-  const storageKey='yingchuang.lesson.'+lesson.subject+'.'+(storageBook ? storageBook+'.' : '')+lesson.title
+  const storageKey='yingchuang.lesson.'+lesson.subject+'.'+(storageBook ? storageBook+'.' : '')+lesson.title+(proof?'.proof':'')
   const [custom,setCustom]=useState(()=>readLesson(storageKey))
   const [n,setN]=useState(custom.value ?? lesson.initial)
   const scene=animationFor(lesson)
@@ -109,7 +110,7 @@ export function Classroom({ lesson }: { lesson:Lesson }) {
   const {variation}=lesson
   const option=variation?.control ?? controls[scene]
   const [setting,setSetting]=useState(custom.setting ?? option?.[3])
-  const [phase,setPhase]=useState(scene==='branch' && !custom.value ? 0 : sequence ? n-1 : 2)
+  const [phase,setPhase]=useState(proof || (scene==='branch' && !custom.value) ? 0 : sequence ? n-1 : 2)
   const [note,setNote]=useState('')
   const [editing,setEditing]=useState(false)
   const [error,setError]=useState('')
@@ -117,17 +118,19 @@ export function Classroom({ lesson }: { lesson:Lesson }) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const [board,setBoard]=useState<Awaited<ReturnType<typeof mountBoard>>>()
   const example=useMemo(()=>{
+    if(proof)return proofExample(n)
     const base=lesson.example(n)
     if(!variation || setting===variation.control[3] || base.model.kind!=='sequence')return base
     const {demo,steps}=variation.calculate(setting)
     return {...base,steps,model:{...base.model,demo}}
-  },[lesson,n,variation,setting])
+  },[lesson,n,variation,setting,proof])
   const model=useMemo(()=>{
     const m=example.model
     return m.kind==='sequence' ? {...m,setting,labels:m.labels.map((s,i)=>custom.labels?.[i] || s)} : m
   },[example,custom,setting])
   const steps=example.steps.map((s,i)=>custom.steps?.[i] || s)
-  const formula=scene==='branch' && model.kind==='sequence'?model.labels[phase]:model.kind==='sequence'?model.labels.slice(0,phase+1).map(w=>w.replaceAll('·',' ')).join(lesson.subject==='英语'?' ':lesson.subject==='历史'?' → ':' · '):example.formula
+  const formula=proof ? [n+'² + 4² = c² ?', '四条斜边围出 c²','a² + b² = c²'][phase]
+    : scene==='branch' && model.kind==='sequence'?model.labels[phase]:model.kind==='sequence'?model.labels.slice(0,phase+1).map(w=>w.replaceAll('·',' ')).join(lesson.subject==='英语'?' ':lesson.subject==='历史'?' → ':' · '):example.formula
   if (option && setting!==option[3]) {
     if(scene==='circuit' && !custom.steps?.[2]) steps[2]='电阻是三欧，电压是'+setting+'伏。用电压除以电阻，电流约为'+Number((setting/3).toFixed(2))+'安。'
     if(scene==='loop' && !custom.steps?.[2]) steps[2]='涂满'+setting+'格后停止。'
@@ -135,10 +138,10 @@ export function Classroom({ lesson }: { lesson:Lesson }) {
   }
   const writing=lesson.bookId==='1211001101241' && lesson.title.startsWith('写字 · ')
   const usesGlyphs=writing || (lesson.bookId==='1211001101241' && (lesson.unitName==='附表' || lesson.title.startsWith('认读 · ') || lesson.title.startsWith('辨字 · ')))
-  const voice=useNarration(lesson.id,narration(lesson,steps,model.kind==='sequence'?model.labels:[]),(i,ms)=>{
+  const voice=useNarration(proof?'proof46-'+n:lesson.id,narration(lesson,steps,model.kind==='sequence'?model.labels:[]),(i,ms)=>{
     setPhase(i)
     setNote('')
-    board?.show(i,false,voice.speed,writing || lesson.title.startsWith('拼音书写 · ') || lesson.title.startsWith('字母与发音 · ') ? ms : undefined)
+    board?.show(i,false,voice.speed,proof ? [3600,5600,6200][i] : writing || lesson.title.startsWith('拼音书写 · ') || lesson.title.startsWith('字母与发音 · ') ? ms : undefined)
   })
   useEffect(()=>{ board?.setMuted(voice.muted) },[voice.muted,board])
   const first=useRef(true)
@@ -151,7 +154,7 @@ export function Classroom({ lesson }: { lesson:Lesson }) {
     }
     const value=Math.round(lesson.min+fraction*(lesson.max-lesson.min))
     setN(Math.min(lesson.max,Math.max(lesson.min,value)))
-    setPhase(2)
+    if(!proof)setPhase(2)
     voice.stop()
     setSaveMsg('')
   })
@@ -171,7 +174,7 @@ export function Classroom({ lesson }: { lesson:Lesson }) {
       setPhase(i)
       board?.show(i)
     }
-    setNote([text,steps[i]].filter(Boolean).join(' · '))
+    setNote(proof?text:[text,steps[i]].filter(Boolean).join(' · '))
   })
   useEffect(()=>{
     if(!scene) return
@@ -194,7 +197,7 @@ export function Classroom({ lesson }: { lesson:Lesson }) {
     voice.stop()
     setPhase(i)
     setNote('')
-    board?.show(i)
+    board?.show(i,false,1,proof && i>0 ? 3400 : undefined)
   }
   function save(data:Custom) {
     setSetting(data.setting ?? option?.[3])
@@ -227,6 +230,9 @@ export function Classroom({ lesson }: { lesson:Lesson }) {
       <div className="cl-heading">
         <small><BookOpen size={17}/> {lesson.subject}　/　{termTitle(lesson)}{lesson.bookId && '　/　'+lesson.edition+' · '+lesson.volume+' · '+lesson.unitName}</small>
         <h1>{custom.title || lesson.title}</h1>
+        {lesson.id==='46' && <Link className="cl-proof" to={proof?'?lesson=46':'?lesson=46&proof=1'}>
+          {proof?'查看原版':'试试拼图证明'}
+        </Link>}
       </div>
       <div className={scene?"cl-body":"cl-reading"}>
         {scene ? <div className="cl-demo">
@@ -240,10 +246,10 @@ export function Classroom({ lesson }: { lesson:Lesson }) {
             <button aria-pressed={phase===2} onClick={()=>jump(2)}>没有，放入伞</button>
           </div>}
           <div className="cl-hint"><button onClick={()=>{board?.resetView();setNote('')}}><Rotate3d size={17}/>视角复位</button>
-            <span aria-live="polite">{note || (writing?'点击笔画或右侧小字，左右拖动回看笔顺':scene==='branch'?'把伞拖入书包，或点击切换条件':option?'拖动物体或滑杆修改参数，拖空白处旋转':['pitch','volume','length'].includes(scene)?'点击琴键试听，拖空白处旋转':scene==='play'?'拖动物体回看三步，拖空白处旋转，点击看讲解':sequence?'拖动旋转，点击部件看讲解':'拖动物体改数值，拖空白处旋转，点击看讲解')}</span></div>
+            <span aria-live="polite">{note || (proof?'横拖三角形回看拼图，拖彩色方块改边长，拖空白处旋转':writing?'点击笔画或右侧小字，左右拖动回看笔顺':scene==='branch'?'把伞拖入书包，或点击切换条件':option?'拖动物体或滑杆修改参数，拖空白处旋转':['pitch','volume','length'].includes(scene)?'点击琴键试听，拖空白处旋转':scene==='play'?'拖动物体回看三步，拖空白处旋转，点击看讲解':sequence?'拖动旋转，点击部件看讲解':'拖动物体改数值，拖空白处旋转，点击看讲解')}</span></div>
         </div> : <p><Headphones size={18}/> 有声讲稿 · 本课的 3D 动画待制作</p>}
         <div className="cl-script">
-          <div className="cl-formula">{formula}</div>
+          <div className="cl-formula">{formula}{proof && phase===2 && <div>{example.formula}</div>}</div>
           {steps.map((s,i)=><button key={i} aria-pressed={phase===i} onClick={()=>jump(i)}>
             <b>0{i+1}</b><span>{model.kind==='sequence' && <strong>{model.labels[i].replaceAll('·',' ')}</strong>}{s}</span>
           </button>)}
@@ -271,7 +277,7 @@ export function Classroom({ lesson }: { lesson:Lesson }) {
         onChange={e=>{setSetting(+e.target.value);jump(2);setSaveMsg('')}}/><output>{setting}</output></label> :
       <label>{lesson.parameter}<input type="range" min={lesson.min} max={lesson.max} value={sequence ? phase+1 : n} onChange={e=>{
         if(sequence) jump(+e.target.value-1)
-        else {setN(+e.target.value);jump(2)}
+        else {setN(+e.target.value);if(proof)voice.stop();else jump(2)}
         setSaveMsg('')
       }}/><output>{sequence ? phase+1 : n}</output></label>}
       <button onClick={()=>open(next.id)}>下一课<ChevronRight size={17}/></button>
